@@ -2240,8 +2240,41 @@ async function startServer() {
     }
 
     if (!verifiedOrgId) {
-      console.warn(`[SECURITY] No verified organization membership found for user ${user.id}`);
-      return { orgId: null, error: "We couldn't verify your workspace. Please refresh and try again.", status: 403 };
+      console.warn(`[WORKSPACE AUTO-PROVISION] No verified organization found for user ${user.id} (${user.email}). Automatically provisioning default workspace.`);
+      const newOrgId = `org_${(user.id || 'usr').substring(0, 12)}_${Date.now().toString(36)}`;
+      const companyName = user.companyName || (user.email ? user.email.split('@')[0] + "'s Workspace" : "My Workspace");
+      const newOrg: Organization = {
+        id: newOrgId,
+        name: companyName,
+        companyName: companyName,
+        slug: companyName.toLowerCase().replace(/[^a-z0-9]/g, '-'),
+        ownerId: user.id,
+        owner: user.id,
+        industry: 'B2B Services',
+        website: '',
+        country: 'India',
+        currency: 'INR',
+        timezone: 'Asia/Kolkata',
+        logo: '',
+        subscriptionPlan: user.tier || 'STARTER',
+        status: 'Active',
+        createdAt: new Date().toISOString()
+      };
+      serverOrganizations.push(newOrg);
+      localDb.addOrganization(newOrg);
+      user.organizationId = newOrgId;
+      verifiedOrgId = newOrgId;
+      localDb.addTeamMember({
+        id: `tm_${Date.now()}`,
+        organizationId: newOrgId,
+        userId: user.id,
+        email: user.email,
+        fullName: user.fullName || 'Member',
+        role: 'OWNER',
+        status: 'ACTIVE',
+        joinedAt: new Date().toISOString()
+      } as any);
+      saveDb();
     }
 
     // Check client organizationId if supplied by browser/client

@@ -61,6 +61,8 @@ export interface WorkspaceUser {
   createdAt: string;
   isFounder?: boolean;
   subscriptionStatus?: 'ACTIVE' | 'INACTIVE' | 'PAUSED' | 'CANCELLED' | 'LIFETIME' | 'TRIAL' | 'EXPIRED' | 'PENDING_VERIFICATION';
+  trialStartedAt?: string | null;
+  trialExpiresAt?: string | null;
   onboardingProgress?: OnboardingStepProgress[];
   onboardingCompleted?: boolean;
 }

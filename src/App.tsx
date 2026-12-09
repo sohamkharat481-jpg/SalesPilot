@@ -160,33 +160,53 @@ export default function App() {
   }, [activeTab]);
   const [showHelpCenter, setShowHelpCenter] = useState(false);
   const [trialTimeRemaining, setTrialTimeRemaining] = useState(() => {
+    if (user?.trialExpiresAt) {
+      const expiresMs = new Date(user.trialExpiresAt).getTime();
+      return Math.max(0, Math.floor((expiresMs - Date.now()) / 1000));
+    }
     const saved = localStorage.getItem('salespilot_trial_time');
-    return saved ? parseInt(saved, 10) : 86400; // 24 hours in seconds
+    return saved ? parseInt(saved, 10) : 86400;
   });
   const [trialActive, setTrialActive] = useState(() => {
+    if (user?.trialExpiresAt) {
+      const expiresMs = new Date(user.trialExpiresAt).getTime();
+      return expiresMs > Date.now();
+    }
     const saved = localStorage.getItem('salespilot_trial_active');
     return saved === null ? true : saved === 'true';
   });
 
-  // Simulated 1-Day Trial countdown interval timer (bypassed for Founder & Enterprise accounts)
+  // Server-authoritative trial countdown interval timer (bypassed for Founder & Enterprise accounts)
   useEffect(() => {
     if (isFounderUser || isEnterpriseUser) return;
-    if (!trialActive || trialTimeRemaining <= 0) return;
-    const interval = setInterval(() => {
-      setTrialTimeRemaining(prev => {
-        const next = prev - 1;
-        if (next <= 0) {
-          clearInterval(interval);
-          setTrialActive(false);
-          try { localStorage.setItem('salespilot_trial_active', 'false'); } catch (_) {}
-          setActiveTab('billing');
-          return 0;
-        }
-        return next;
-      });
-    }, 1000);
+    const updateTimer = () => {
+      if (user?.trialExpiresAt) {
+        const expiresMs = new Date(user.trialExpiresAt).getTime();
+        const remaining = Math.max(0, Math.floor((expiresMs - Date.now()) / 1000));
+        setTrialTimeRemaining(remaining);
+        const active = remaining > 0;
+        setTrialActive(active);
+        try {
+          localStorage.setItem('salespilot_trial_time', String(remaining));
+          localStorage.setItem('salespilot_trial_active', String(active));
+        } catch (_) {}
+      } else {
+        setTrialTimeRemaining(prev => {
+          const next = Math.max(0, prev - 1);
+          if (next <= 0) {
+            setTrialActive(false);
+            try { localStorage.setItem('salespilot_trial_active', 'false'); } catch (_) {}
+            return 0;
+          }
+          return next;
+        });
+      }
+    };
+
+    updateTimer();
+    const interval = setInterval(updateTimer, 1000);
     return () => clearInterval(interval);
-  }, [isFounderUser, isEnterpriseUser, trialActive]);
+  }, [user, isFounderUser, isEnterpriseUser]);
 
   const formatTrialTime = (seconds: number) => {
     const h = Math.floor(seconds / 3600);

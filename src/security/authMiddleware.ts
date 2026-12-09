@@ -60,6 +60,7 @@ export async function authenticateUser(
 
   (req as any).authVerifiedVia = 'supabase';
   (req as any).authTokenSub = verification.user.id;
+  const createdAtVal = verification.user.created_at || new Date().toISOString();
   req.user = {
     id: verification.user.id,
     email: verification.user.email || '',
@@ -74,7 +75,9 @@ export async function authenticateUser(
     isFounder: false,
     isVerified: Boolean(verification.user.email_confirmed_at || verification.user.confirmed_at),
     emailConfirmedAt: verification.user.email_confirmed_at || verification.user.confirmed_at || null,
-    createdAt: verification.user.created_at || new Date().toISOString()
+    trialStartedAt: createdAtVal,
+    trialExpiresAt: new Date(new Date(createdAtVal).getTime() + 24 * 3600 * 1000).toISOString(),
+    createdAt: createdAtVal
   };
 
   next();
