@@ -33,6 +33,15 @@ import {
 } from './src/backend/emailDiscoveryService';
 import { LeadGenWorker } from './src/backend/leadGenWorker';
 import { OutreachWorker } from './src/backend/outreachWorker';
+import {
+  isUsableEmailFormat,
+  isGeneratedLeadEmailEligible,
+  hasUsableLeadEmail,
+  isLeadArchivedOrDeleted,
+  isLeadEligibleForActiveLeads,
+  buildSoftArchiveLeadUpdate,
+  resolveLeadEmailStatus,
+} from './src/lib/leadEmailFilter';
 import { VoiceProviderAdapter } from './src/server/voice/VoiceProviderAdapter';
 import { TelephonyProviderAdapter } from './src/server/voice/TelephonyProviderAdapter';
 import { VoiceCallRecord, CallStatus, CallOutcome, ManualCallActivity, ManualCallOutcome, CallingNumber } from './src/types/voice';
@@ -2470,10 +2479,16 @@ async function startServer() {
     const title = l.title || customFields.title || parsedNotes.title || 'Director';
 
     const resolvedEmail = l.email || l.business_email || '';
-    const emailStatus = l.email_status || customFields.emailStatus || parsedNotes.emailStatus || (resolvedEmail ? 'UNVERIFIED' : 'EMAIL_NOT_FOUND');
+    const emailStatus = resolveLeadEmailStatus({
+      email: resolvedEmail,
+      emailStatus: l.email_status || customFields.emailStatus || parsedNotes.emailStatus,
+    });
     const emailSource = l.email_source || customFields.emailSource || parsedNotes.emailSource || (resolvedEmail ? (l.source || parsedNotes.source || 'Database') : 'NONE');
     const verificationProvider = l.verification_provider || customFields.verificationProvider || parsedNotes.verificationProvider;
     const emailVerifiedAt = l.email_verified_at || customFields.emailVerifiedAt || parsedNotes.emailVerifiedAt;
+    const archivedFromStatus = l.archived_from_status || customFields.archivedFromStatus || parsedNotes.archivedFromStatus;
+    const archivedAt = l.archived_at || customFields.archivedAt || parsedNotes.archivedAt;
+    const archiveReason = l.archive_reason || customFields.archiveReason || parsedNotes.archiveReason;
 
     return {
       id: String(l.id),
@@ -2488,6 +2503,9 @@ async function startServer() {
       emailSource,
       verificationProvider,
       emailVerifiedAt,
+      archivedFromStatus,
+      archivedAt,
+      archiveReason,
       phone: l.phone || '',
       company: l.company || 'Company',
       title: title,
@@ -2863,6 +2881,10 @@ async function startServer() {
       throw new Error('Organization ID is strictly required to insert a lead.');
     }
 
+    if (!isLeadArchivedOrDeleted(newLead) && !hasUsableLeadEmail(newLead)) {
+      throw new Error(`Cannot save active lead "${newLead.company || newLead.id}" without a usable email address.`);
+    }
+
     if (supabase) {
       dbProvider = 'Supabase PostgreSQL (leads table)';
       try {
@@ -2980,12 +3002,42 @@ async function startServer() {
     return newLead;
   };
 
-  const updateLeadAsync = async (id: string, updates: Partial<Lead>): Promise<Lead | null> => {
+  const updateLeadAsync = async (id: string, updates: Partial<Lead>, orgId?: string): Promise<Lead | null> => {
     const cleanId = String(id).trim();
-    const lead = await getLeadByIdAsync(cleanId);
+    const fallbackLocal = localDb.getLeadById(cleanId) || leads.find(l => l.id === cleanId);
+    const effectiveOrgId = orgId || (fallbackLocal as any)?.organizationId;
+    if (!effectiveOrgId) return null;
+
+    const lead = await getLeadByIdAsync(cleanId, effectiveOrgId);
     if (!lead) return null;
 
-    Object.assign(lead, updates);
+    const effectiveUpdates: Partial<Lead> = { ...updates };
+    const candidateLead: Lead = { ...lead, ...effectiveUpdates };
+
+    if (!hasUsableLeadEmail(candidateLead)) {
+      if (!isLeadArchivedOrDeleted(candidateLead)) {
+        Object.assign(effectiveUpdates, buildSoftArchiveLeadUpdate(candidateLead));
+      } else {
+        effectiveUpdates.status = 'ARCHIVED';
+        effectiveUpdates.emailStatus = resolveLeadEmailStatus(candidateLead);
+      }
+    } else if (
+      isLeadArchivedOrDeleted(lead) &&
+      lead.archivedAt &&
+      updates.email !== undefined &&
+      updates.status === undefined
+    ) {
+      // Reversible unarchive when a valid usable email is restored on an auto-archived lead
+      effectiveUpdates.status = lead.archivedFromStatus || 'NEW';
+      effectiveUpdates.emailStatus = resolveLeadEmailStatus(candidateLead);
+      effectiveUpdates.archivedAt = undefined;
+      effectiveUpdates.archiveReason = undefined;
+      effectiveUpdates.archivedFromStatus = undefined;
+    } else if (updates.email !== undefined || updates.emailStatus !== undefined) {
+      effectiveUpdates.emailStatus = resolveLeadEmailStatus(candidateLead);
+    }
+
+    Object.assign(lead, effectiveUpdates);
     lead.lastUpdated = new Date().toISOString();
 
     const supabase = getSupabaseClient();
@@ -2995,25 +3047,42 @@ async function startServer() {
       dbProvider = 'Supabase PostgreSQL (leads table)';
       try {
         const dbUpdates: any = { updated_at: lead.lastUpdated };
-        if (updates.firstName !== undefined || updates.lastName !== undefined) {
+        if (effectiveUpdates.firstName !== undefined || effectiveUpdates.lastName !== undefined) {
           dbUpdates.first_name = lead.firstName;
           dbUpdates.last_name = lead.lastName;
         }
-        if (updates.email !== undefined) {
-          dbUpdates.email = updates.email;
+        if (effectiveUpdates.email !== undefined) {
+          dbUpdates.email = lead.email;
+          dbUpdates.business_email = lead.email;
         }
-        if (updates.company !== undefined) dbUpdates.company = updates.company;
-        if (updates.phone !== undefined) dbUpdates.phone = updates.phone;
-        if (updates.status !== undefined) dbUpdates.status = updates.status;
-        if (updates.confidenceScore !== undefined) dbUpdates.score = updates.confidenceScore;
-        if (updates.tags !== undefined) dbUpdates.tags = updates.tags;
-        if (updates.enrichment?.website !== undefined) dbUpdates.website = updates.enrichment.website;
+        if (effectiveUpdates.company !== undefined) dbUpdates.company = lead.company;
+        if (effectiveUpdates.phone !== undefined) dbUpdates.phone = lead.phone;
+        if (effectiveUpdates.status !== undefined) dbUpdates.status = lead.status;
+        if (effectiveUpdates.confidenceScore !== undefined) dbUpdates.score = lead.confidenceScore;
+        if (effectiveUpdates.tags !== undefined) dbUpdates.tags = lead.tags;
+        if (effectiveUpdates.campaignId !== undefined) dbUpdates.campaign_id = lead.campaignId || null;
+        if (effectiveUpdates.enrichment?.website !== undefined) dbUpdates.website = lead.enrichment.website;
+
+        const assignedTo = (lead as any).assignedToId || (lead as any).userId || (lead as any).assignedTo || '';
+        const userId = (lead as any).userId || (lead as any).assignedToId || '';
+        const isShared = (lead as any).isShared ?? false;
 
         const fullNotesState = {
           firstName: lead.firstName,
           lastName: lead.lastName,
           title: lead.title,
           source: lead.source,
+          emailStatus: lead.emailStatus || resolveLeadEmailStatus(lead),
+          emailSource: lead.emailSource || (lead.email ? lead.source : 'NONE'),
+          verificationProvider: lead.verificationProvider,
+          emailVerifiedAt: lead.emailVerifiedAt,
+          archivedFromStatus: lead.archivedFromStatus,
+          archivedAt: lead.archivedAt,
+          archiveReason: lead.archiveReason,
+          assignedToId: assignedTo,
+          userId,
+          isShared,
+          campaignId: lead.campaignId,
           confidenceScore: lead.confidenceScore,
           scoreReason: lead.scoreReason,
           tags: lead.tags,
@@ -3028,8 +3097,28 @@ async function startServer() {
           researchHistory: lead.researchHistory || []
         };
         dbUpdates.notes = JSON.stringify(fullNotesState);
+        dbUpdates.custom_fields = {
+          title: lead.title,
+          emailStatus: lead.emailStatus || resolveLeadEmailStatus(lead),
+          emailSource: lead.emailSource || (lead.email ? lead.source : 'NONE'),
+          verificationProvider: lead.verificationProvider || '',
+          emailVerifiedAt: lead.emailVerifiedAt || '',
+          archivedFromStatus: lead.archivedFromStatus || '',
+          archivedAt: lead.archivedAt || '',
+          archiveReason: lead.archiveReason || '',
+          assignedToId: assignedTo,
+          assignedTo,
+          userId,
+          isShared,
+          campaignId: lead.campaignId || '',
+          enrichment: lead.enrichment || {}
+        };
 
-        const { error } = await supabase.from('leads').update(dbUpdates).eq('id', cleanId);
+        const { error } = await supabase
+          .from('leads')
+          .update(dbUpdates)
+          .eq('id', cleanId)
+          .eq('organization_id', effectiveOrgId);
         if (error) {
           console.error(`[DATABASE AUDIT - UPDATE ERROR] Supabase update failed for ID "${cleanId}":`, error);
         } else {
@@ -3043,14 +3132,38 @@ async function startServer() {
       }
     }
 
-    localDb.updateLead(cleanId, updates);
-    const idx = leads.findIndex(l => l.id === cleanId);
+    localDb.updateLead(cleanId, effectiveUpdates, effectiveOrgId);
+    const idx = leads.findIndex(l => l.id === cleanId && (l as any).organizationId === effectiveOrgId);
     if (idx !== -1) {
       leads[idx] = lead;
     }
     saveDb();
 
     return lead;
+  };
+
+  /**
+   * Tenant-isolated reconciliation: automatically archives any active lead in `orgId`
+   * lacking a usable email address (EMAIL_NOT_FOUND, INVALID, empty, or malformed),
+   * preserving lead history and campaignId. Never reads or mutates any other organization's leads.
+   */
+  const reconcileOrganizationLeadsAsync = async (orgId: string): Promise<Lead[]> => {
+    if (!orgId) return [];
+    const orgLeads = await getAllLeadsAsync(orgId);
+    const activeLeads: Lead[] = [];
+
+    for (const l of orgLeads) {
+      if ((l as any).organizationId !== orgId) continue;
+      if (!isLeadArchivedOrDeleted(l) && !hasUsableLeadEmail(l)) {
+        await updateLeadAsync(l.id, buildSoftArchiveLeadUpdate(l), orgId);
+        continue;
+      }
+      if (isLeadEligibleForActiveLeads(l)) {
+        activeLeads.push(l);
+      }
+    }
+
+    return activeLeads;
   };
 
   const deleteLeadAsync = async (id: string): Promise<boolean> => {
@@ -4816,16 +4929,17 @@ async function startServer() {
       return res.status(status || 403).json({ error: error || 'Organization access denied.' });
     }
 
-    const allLeads = await getAllLeadsAsync(orgId);
-    // Enforce: organization_id + authenticated user scoping
-    const filteredLeads = allLeads.filter(l => {
+    const activeLeads = await reconcileOrganizationLeadsAsync(orgId);
+    // Enforce: organization_id + authenticated user scoping + active email availability
+    const filteredLeads = activeLeads.filter(l => {
       if ((l as any).organizationId !== orgId) return false;
+      if (!isLeadEligibleForActiveLeads(l)) return false;
       const isShared = (l as any).isShared === true;
       const leadUser = (l as any).assignedToId || (l as any).userId;
       const isOwner = !leadUser || leadUser === user.id || user.role === 'OWNER' || user.role === 'ADMIN';
       return isShared || isOwner;
     });
-    console.log(`[LEADS API] GET /api/v1/leads -> returned ${filteredLeads.length} leads for org "${orgId}" (user: "${user.id}")`);
+    console.log(`[LEADS API] GET /api/v1/leads -> returned ${filteredLeads.length} active email-eligible leads for org "${orgId}" (user: "${user.id}")`);
     res.json({ success: true, count: filteredLeads.length, leads: filteredLeads });
   });
 
@@ -4900,18 +5014,32 @@ async function startServer() {
     }
 
     const { id } = req.params;
+    const includeArchived = req.query?.includeArchived === 'true';
     const lead = await getLeadByIdAsync(id, orgId, user.id);
     if (!lead) {
       return res.status(404).json({ error: 'Lead not found in this workspace or access denied.' });
+    }
+    if (!isLeadArchivedOrDeleted(lead) && !hasUsableLeadEmail(lead)) {
+      await updateLeadAsync(id, buildSoftArchiveLeadUpdate(lead), orgId);
+    }
+    if (!includeArchived && !isLeadEligibleForActiveLeads(lead)) {
+      return res.status(404).json({ error: 'Lead is archived or has no usable email address.' });
     }
     res.json({ success: true, lead });
   });
 
   // Create a Lead (Database Insertion)
   app.post('/api/v1/leads', async (req, res) => {
-    const { firstName, lastName, email, phone, company, title, status, source, website, isShared } = req.body;
+    const { firstName, lastName, email, phone, company, title, status, source, website, isShared, emailStatus: rawEmailStatus } = req.body;
     if (!firstName || !email || !company) {
       res.status(400).json({ error: 'First name, email, and company are required fields.' });
+      return;
+    }
+
+    const trimmedEmail = String(email).trim();
+    const resolvedEmailStatus = resolveLeadEmailStatus({ email: trimmedEmail, emailStatus: rawEmailStatus });
+    if (!isUsableEmailFormat(trimmedEmail) || resolvedEmailStatus === 'EMAIL_NOT_FOUND' || resolvedEmailStatus === 'INVALID') {
+      res.status(400).json({ error: 'A valid, usable email address is required to create an active lead.' });
       return;
     }
 
@@ -4932,7 +5060,9 @@ async function startServer() {
       isShared: isShared === true,
       firstName,
       lastName: lastName || '',
-      email,
+      email: trimmedEmail,
+      emailStatus: resolvedEmailStatus,
+      emailSource: rawEmailStatus ? (source || 'Manual') : 'Manual',
       phone,
       company,
       title: title || 'Director',
@@ -7416,7 +7546,7 @@ Rules:
           createdAt: new Date().toISOString()
         });
         targetName = `${targetEntity.firstName} ${targetEntity.lastName || ''}`;
-        await updateLeadAsync(targetId, { timelineList: targetEntity.timelineList });
+        await updateLeadAsync(targetId, { timelineList: targetEntity.timelineList }, orgId);
       }
     }
 
@@ -7489,7 +7619,7 @@ Rules:
         aiBrief: `(Simulated AI Enrichment) ${lead.firstName} works as ${lead.title || 'Director'} at ${lead.company}. Based in Bangalore, India, they have a strong digital presence. Target key issues: scalable outbound automation, integration with their existing tech stack, and warm booking links. Recommend setting up email + LinkedIn sequence with a 2-day delay.`,
         linkedInUrl: `https://linkedin.com/company/${lead.company.toLowerCase().replace(/[^a-z0-9]/g, '')}`
       };
-      await updateLeadAsync(id, { enrichment });
+      await updateLeadAsync(id, { enrichment }, orgId);
       res.json(lead);
       return;
     }
@@ -7538,7 +7668,7 @@ Ensure the output is strictly valid JSON format.`;
         industryGroup: 'SaaS Companies'
       };
 
-      await updateLeadAsync(id, { enrichment });
+      await updateLeadAsync(id, { enrichment }, orgId);
       res.json(lead);
     } catch (error) {
       console.error('[ERROR] Gemini lead enrichment failed:', error);
@@ -7550,7 +7680,7 @@ Ensure the output is strictly valid JSON format.`;
         aiBrief: `Could not reach Gemini live API, loaded offline-ready insights. ${lead.firstName} is a premium buyer at ${lead.company}. Recommended approach: focus on how SalesPilot delivers 3x booking rates on performance.`,
         linkedInUrl: `https://linkedin.com/company/${lead.company.toLowerCase().replace(/[^a-z0-9]/g, '')}`
       };
-      await updateLeadAsync(id, { enrichment });
+      await updateLeadAsync(id, { enrichment }, orgId);
       res.json(lead);
     }
   });
@@ -7588,7 +7718,7 @@ Ensure the output is strictly valid JSON format.`;
       researchStatusText: 'Re-queued for AI Research',
       researchError: undefined,
       timelineList
-    });
+    }, orgId);
 
     researchQueue = researchQueue.filter(j => j.leadId !== id);
     researchQueue.push({
@@ -7649,7 +7779,7 @@ Ensure the output is strictly valid JSON format.`;
       researchProgress: 0,
       researchStatusText: 'Retrying via Queue Worker...',
       researchError: undefined
-    });
+    }, orgId);
 
     // Reset job
     researchQueue = researchQueue.filter(j => j.leadId !== id);
@@ -7687,12 +7817,13 @@ Ensure the output is strictly valid JSON format.`;
       return;
     }
 
-    const { firstName, lastName, email, phone, company, title, status, leadScore, confidenceScore, scoreReason, tags } = req.body;
+    const { firstName, lastName, email, emailStatus, phone, company, title, status, leadScore, confidenceScore, scoreReason, tags } = req.body;
     const updates: Partial<Lead> = {};
 
     if (firstName !== undefined) updates.firstName = firstName;
     if (lastName !== undefined) updates.lastName = lastName;
-    if (email !== undefined) updates.email = email;
+    if (email !== undefined) updates.email = typeof email === 'string' ? email.trim() : '';
+    if (emailStatus !== undefined) updates.emailStatus = emailStatus;
     if (phone !== undefined) updates.phone = phone;
     if (company !== undefined) updates.company = company;
     if (title !== undefined) updates.title = title;
@@ -7728,7 +7859,7 @@ Ensure the output is strictly valid JSON format.`;
     if (scoreReason !== undefined) updates.scoreReason = scoreReason;
     if (tags !== undefined) updates.tags = tags;
 
-    const updated = await updateLeadAsync(id, updates);
+    const updated = await updateLeadAsync(id, updates, orgId);
     res.json(updated);
   });
 
@@ -7772,9 +7903,9 @@ Ensure the output is strictly valid JSON format.`;
 
     for (const id of leadIds) {
       const lead = await getLeadByIdAsync(id, orgId);
-      if (lead) {
+      if (lead && isLeadEligibleForActiveLeads(lead)) {
         const newTags = Array.from(new Set([...(lead.tags || []), ...tags]));
-        await updateLeadAsync(id, { tags: newTags });
+        await updateLeadAsync(id, { tags: newTags }, orgId);
       }
     }
 
@@ -7800,7 +7931,7 @@ Ensure the output is strictly valid JSON format.`;
 
     for (const id of leadIds) {
       const lead = await getLeadByIdAsync(id, orgId);
-      if (lead) {
+      if (lead && isLeadEligibleForActiveLeads(lead)) {
         const oldStatus = lead.status;
         const timelineList = lead.timelineList || [];
         timelineList.unshift({
@@ -7809,7 +7940,7 @@ Ensure the output is strictly valid JSON format.`;
           details: `Stage updated from ${oldStatus} to ${stage} via Bulk CRM Action.`,
           createdAt: new Date().toISOString()
         });
-        await updateLeadAsync(id, { status: stage as LeadStatus, timelineList });
+        await updateLeadAsync(id, { status: stage as LeadStatus, timelineList }, orgId);
       }
     }
 
@@ -7857,7 +7988,7 @@ Ensure the output is strictly valid JSON format.`;
       createdAt: new Date().toISOString()
     });
 
-    await updateLeadAsync(id, { notesList, timelineList });
+    await updateLeadAsync(id, { notesList, timelineList }, orgId);
     res.json(newNote);
   });
 
@@ -7903,7 +8034,7 @@ Ensure the output is strictly valid JSON format.`;
       createdAt: new Date().toISOString()
     });
 
-    await updateLeadAsync(id, { tasksList, timelineList });
+    await updateLeadAsync(id, { tasksList, timelineList }, orgId);
     res.json(newTask);
   });
 
@@ -7943,7 +8074,7 @@ Ensure the output is strictly valid JSON format.`;
       createdAt: new Date().toISOString()
     });
 
-    await updateLeadAsync(id, { tasksList, timelineList });
+    await updateLeadAsync(id, { tasksList, timelineList }, orgId);
 
     // Trigger TASK_COMPLETED persistent notification if checked completed
     if (task.completed) {
@@ -8720,25 +8851,44 @@ Ensure the output is strictly valid JSON format.`;
 
           // Run multi-provider Email Discovery & Verification BEFORE deduplication and lead creation.
           // STRICT ACCURACY RULE: Never synthesize contact@domain or info@domain guesses.
-          const discovery = await discoverAndVerifyLeadEmail({
-            company: businessName,
-            website: verifiedWebsite,
-            firstName: cand.firstName,
-            lastName: cand.lastName,
-            existingEmail: cand.email || undefined,
-            existingEmailSource: cand.emailSource || cand.source,
-            existingEmailVerified: cand.emailStatus === 'VERIFIED',
-            keys: {
-              hunterKey,
-              apolloKey,
-              pdlKey,
-              clearbitKey,
-              serperKey,
-            },
-            diagnostics: runDiagnostics,
-          });
+          let discovery: Awaited<ReturnType<typeof discoverAndVerifyLeadEmail>>;
+          try {
+            discovery = await discoverAndVerifyLeadEmail({
+              company: businessName,
+              website: verifiedWebsite,
+              firstName: cand.firstName,
+              lastName: cand.lastName,
+              existingEmail: cand.email || undefined,
+              existingEmailSource: cand.emailSource || cand.source,
+              existingEmailVerified: cand.emailStatus === 'VERIFIED' && isUsableEmailFormat(cand.email),
+              keys: {
+                hunterKey,
+                apolloKey,
+                pdlKey,
+                clearbitKey,
+                serperKey,
+              },
+              diagnostics: runDiagnostics,
+            });
+          } catch (discErr: any) {
+            console.warn(`[EMAIL FILTER] Email discovery failed/timed out for "${businessName}":`, discErr?.message || discErr);
+            discovery = {
+              email: '',
+              emailStatus: 'EMAIL_NOT_FOUND',
+              emailSource: 'NONE',
+              discoveredEmails: [],
+              diagnostics: [`Email discovery failed/timed out: ${discErr?.message || String(discErr)}`],
+            };
+          }
           for (const dLog of discovery.diagnostics) {
             requestLogs.push(dLog);
+          }
+
+          if (!isGeneratedLeadEmailEligible(discovery.email, discovery.emailStatus)) {
+            console.log(`[EMAIL FILTER] Excluding generated lead "${businessName}": no usable email found (status: ${discovery.emailStatus || 'MISSING'})`);
+            requestLogs.push(`[EXCLUDED] "${businessName}": Excluded from Leads because no usable email address was discovered (${discovery.emailStatus || 'EMAIL_NOT_FOUND'}).`);
+            validationRejectedCount++;
+            continue;
           }
 
           // Production-Safe Tenant-Scoped Lead Deduplication
@@ -9809,7 +9959,7 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
 
         // Resolve recipient and lead context
         const primaryLeadId = (c.targetLeadIds && c.targetLeadIds.length > 0) ? c.targetLeadIds[0] : null;
-        const lead = primaryLeadId ? localDb.getLeadById(primaryLeadId) : null;
+        const lead = primaryLeadId ? localDb.getLeadById(primaryLeadId, orgId) : null;
         const recipientEmail = campQueue[0]?.recipientEmail || lead?.email || 'contact@kanishkasoftware.com';
         const recipientName = campQueue[0]?.recipientName || lead?.name || 'Operations Manager';
         const recipientCompany = lead?.company || (c.name.includes('Kanishka') ? 'Kanishka Software Private Limited' : 'Target Organization');
@@ -9897,11 +10047,19 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
       return res.status(400).json({ error: 'At least one sequence step is required.' });
     }
 
-    // Verify lead ownership to prevent cross-tenant injection
-    const tenantLeads = localDb.getLeads(orgId);
-    const validLeadIds = targetLeadIds.filter(id => tenantLeads.some(l => l.id === id));
-    if (validLeadIds.length === 0) {
+    // Reconcile org leads (auto-archiving any without usable emails) and verify ownership + email availability
+    const allTenantLeads = await getAllLeadsAsync(orgId);
+    const activeTenantLeads = await reconcileOrganizationLeadsAsync(orgId);
+    const ownedLeadIds = new Set(allTenantLeads.map(l => l.id));
+    const activeEligibleIds = new Set(activeTenantLeads.filter(isLeadEligibleForActiveLeads).map(l => l.id));
+
+    const validOwnedIds = targetLeadIds.filter((id: string) => ownedLeadIds.has(id));
+    if (validOwnedIds.length === 0) {
       return res.status(400).json({ error: 'None of the provided lead IDs belong to your organization.' });
+    }
+    const validLeadIds = validOwnedIds.filter((id: string) => activeEligibleIds.has(id));
+    if (validLeadIds.length === 0) {
+      return res.status(400).json({ error: 'None of the selected leads have an available, active email address for outreach.' });
     }
 
     // Idempotency check: prevent duplicate campaign creation if exact same name and lead selection submitted within the last 15 seconds
@@ -10101,11 +10259,11 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
     const step1 = steps.find(s => s.stepNumber === 1);
     if (!step1) return res.status(400).json({ error: 'Step 1 sequence template is missing.' });
 
-    const tenantLeads = localDb.getLeads(orgId);
+    const tenantLeads = await reconcileOrganizationLeadsAsync(orgId);
     const targetLeadIds = campaign.targetLeadIds || [];
     const eligibleLeads = tenantLeads.filter(l => {
       if (!targetLeadIds.includes(l.id)) return false;
-      if (!l.email || !l.email.includes('@')) return false;
+      if (!isLeadEligibleForActiveLeads(l)) return false;
       const statusUpper = (l.status || '').toUpperCase();
       if (['UNSUBSCRIBED', 'SUPPRESSED', 'BOUNCED', 'NOT_INTERESTED', 'CONVERTED'].includes(statusUpper)) {
         return false;
@@ -10274,8 +10432,13 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
       const alreadyInQueue = queue.some(q => q.stepNumber === nextStep.stepNumber && (q.status === 'WAITING' || q.status === 'QUEUED' || q.status === 'SENT'));
       if (!alreadyInQueue) {
         const targetLeadIds = campaign.targetLeadIds || [];
-        const tenantLeads = localDb.getLeads(orgId);
-        const eligibleLeads = tenantLeads.filter(l => targetLeadIds.includes(l.id));
+        const tenantLeads = await reconcileOrganizationLeadsAsync(orgId);
+        const eligibleLeads = tenantLeads.filter(l => {
+          if (!targetLeadIds.includes(l.id)) return false;
+          if (!isLeadEligibleForActiveLeads(l)) return false;
+          const statusUpper = (l.status || '').toUpperCase();
+          return !['UNSUBSCRIBED', 'SUPPRESSED', 'BOUNCED', 'NOT_INTERESTED', 'CONVERTED'].includes(statusUpper);
+        });
 
         const lastSentItem = queue.find(q => q.status === 'SENT' && q.stepNumber === 1);
         const baseTime = lastSentItem?.sentAt ? new Date(lastSentItem.sentAt).getTime() : Date.now();
@@ -10681,14 +10844,20 @@ Return JSON strictly:
       return res.status(404).json({ error: 'Campaign not found or access denied.' });
     }
 
-    // Verify each lead belongs to the authenticated tenant
+    // Verify each lead belongs to the authenticated tenant and has an active usable email
     const allOrgLeads = await getAllLeadsAsync(orgId);
+    const activeOrgLeads = await reconcileOrganizationLeadsAsync(orgId);
     const validOrgLeadIds = new Set(allOrgLeads.map(l => l.id));
+    const eligibleOrgLeadIds = new Set(activeOrgLeads.filter(isLeadEligibleForActiveLeads).map(l => l.id));
 
-    const sanitizedSelectedIds = leadIds.filter((id: string) => validOrgLeadIds.has(String(id).trim()));
-
-    if (sanitizedSelectedIds.length === 0) {
+    const tenantOwnedIds = leadIds.filter((id: string) => validOrgLeadIds.has(String(id).trim()));
+    if (tenantOwnedIds.length === 0) {
       return res.status(400).json({ error: 'None of the provided lead IDs belong to your organization.' });
+    }
+
+    const sanitizedSelectedIds = tenantOwnedIds.filter((id: string) => eligibleOrgLeadIds.has(String(id).trim()));
+    if (sanitizedSelectedIds.length === 0) {
+      return res.status(400).json({ error: 'None of the selected leads have an available, active email address for outreach.' });
     }
 
     // Re-verify campaign lead list and add without duplicates
@@ -10708,7 +10877,7 @@ Return JSON strictly:
 
     // Also update lead records to link to campaignId
     for (const lid of sanitizedSelectedIds) {
-      await updateLeadAsync(lid, { campaignId });
+      await updateLeadAsync(lid, { campaignId }, orgId);
     }
 
     res.json({
@@ -11579,9 +11748,12 @@ Keep your reply professional, warm, results-oriented, and highly specific to the
       expectedCloseDate, assignedUserId, source, description, nextAction, allowDuplicate 
     } = req.body;
 
-    const lead = leads.find(l => l.id === leadId && (l as any).organizationId === orgId) || localDb.getLeadById(leadId);
+    const lead = leads.find(l => l.id === leadId && (l as any).organizationId === orgId) || localDb.getLeadById(leadId, orgId);
     if (!lead || (lead as any).organizationId !== orgId) {
       return res.status(400).json({ error: 'Invalid lead ID selected for deal or lead belongs to another workspace.' });
+    }
+    if (!isLeadEligibleForActiveLeads(lead)) {
+      return res.status(400).json({ error: 'Cannot create a deal for an archived lead or a lead without a usable email address.' });
     }
 
     // Prevent accidental duplicate deals for the same lead unless explicitly allowed
@@ -12002,7 +12174,7 @@ Keep your reply professional, warm, results-oriented, and highly specific to the
       }
 
       // Fetch all required tables
-      const scopedLeads = (localDb.getLeads(orgId) || []).filter(isProductionRecord);
+      const scopedLeads = (localDb.getLeads(orgId) || []).filter(isProductionRecord).filter(isLeadEligibleForActiveLeads);
       const scopedDeals = (localDb.getDeals(orgId) || []).filter(isProductionRecord);
       const scopedAppointments = (localDb.getAppointments(orgId) || []).filter(isProductionRecord);
       const scopedFollowUps = (localDb.getFollowUps(orgId) || []).filter(isProductionRecord);
@@ -14808,7 +14980,7 @@ Keep your reply professional, warm, results-oriented, and highly specific to the
   // PHASE 14: REPORTING & REVENUE ANALYTICS ENDPOINTS
   // =========================================================================
 
-  app.get('/api/v1/reports/funnel', (req, res) => {
+  app.get('/api/v1/reports/funnel', async (req, res) => {
     const user = getAuthenticatedUser(req);
     if (!user) {
       return res.status(401).json({ error: 'Unauthorized. Authentication token required.' });
@@ -14818,7 +14990,7 @@ Keep your reply professional, warm, results-oriented, and highly specific to the
       return res.status(status || 403).json({ error: error || 'Organization access denied.' });
     }
 
-    const orgLeads = leads.filter(l => l.organizationId === orgId);
+    const orgLeads = await reconcileOrganizationLeadsAsync(orgId);
 
     const stages = {
       leads: orgLeads.length,
@@ -14958,7 +15130,7 @@ Keep your reply professional, warm, results-oriented, and highly specific to the
     res.json({ success: true, campaigns: reportsList });
   });
 
-  app.get('/api/v1/reports/export', (req, res) => {
+  app.get('/api/v1/reports/export', async (req, res) => {
     const user = getAuthenticatedUser(req);
     if (!user) {
       return res.status(401).json({ error: 'Unauthorized. Authentication token required.' });
@@ -14982,7 +15154,8 @@ Keep your reply professional, warm, results-oriented, and highly specific to the
     } else if (type === 'leads') {
       filename = 'leads_report.csv';
       csvContent = 'Lead ID,Name,Company,Email,Phone,Status,Created At\n';
-      leads.filter(l => l.organizationId === orgId).forEach(l => {
+      const activeLeads = await reconcileOrganizationLeadsAsync(orgId);
+      activeLeads.filter(isLeadEligibleForActiveLeads).forEach(l => {
         csvContent += `"${l.id}","${l.firstName || ''} ${l.lastName || ''}","${l.company || ''}","${l.email || ''}","${l.phone || ''}","${l.status || ''}","${l.createdAt || ''}"\n`;
       });
     } else {
@@ -22550,12 +22723,28 @@ Keep your reply professional, warm, results-oriented, and highly specific to the
     const apolloKey = (process.env.APOLLO_API_KEY || pluginCredentials['apollo']?.apiKey || '').trim() || null;
     const serperKey = (process.env.SERPER_API_KEY || pluginCredentials['serper']?.apiKey || '').trim() || null;
 
-    const discovery = await discoverAndVerifyLeadEmail({
-      company: business.name,
-      website: business.website || '',
-      keys: { hunterKey, apolloKey, serperKey },
-      diagnostics: globalProviderDiagnostics,
-    });
+    let discovery: Awaited<ReturnType<typeof discoverAndVerifyLeadEmail>> | null = null;
+    try {
+      discovery = await discoverAndVerifyLeadEmail({
+        company: business.name,
+        website: business.website || '',
+        keys: { hunterKey, apolloKey, serperKey },
+        diagnostics: globalProviderDiagnostics,
+      });
+    } catch (discErr: any) {
+      discovery = null;
+    }
+
+    if (!discovery || !isGeneratedLeadEmailEligible(discovery.email, discovery.emailStatus)) {
+      const statusLabel = discovery?.emailStatus || 'EMAIL_NOT_FOUND';
+      logIntegrationEvent('googlemaps', 'INFO', `Excluded Google Maps business lead (no usable email): ${business.name}`, `Email status: ${statusLabel}`);
+      return res.status(422).json({
+        success: false,
+        excluded: true,
+        emailStatus: statusLabel,
+        error: `Lead "${business.name}" excluded: no usable email address was discovered (${statusLabel}).`,
+      });
+    }
 
     const newLead: Lead = {
       id: `lead_maps_${Date.now()}`,
@@ -22773,6 +22962,11 @@ Keep your reply professional, warm, results-oriented, and highly specific to the
     const lead = leads.find(l => l.id === leadId);
     if (!lead) {
       console.error(`[ERROR] [OUTREACH ERROR] Failed to trigger automation: Lead ${leadId} not found.`);
+      return;
+    }
+
+    if (!isLeadEligibleForActiveLeads(lead)) {
+      console.log(`[INFO] [OUTREACH DISPATCH] Lead ${leadId} is archived or lacks a usable email address. Skipping outreach automation trigger.`);
       return;
     }
 

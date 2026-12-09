@@ -498,7 +498,7 @@ export async function runEmailDiscoveryPipelineTests(): Promise<{ passed: number
     });
   });
 
-  await runTest('9. LeadGenWorker preserves genuine discovered emails, sets EMAIL_NOT_FOUND on missing, and persists providerDiagnostics', async () => {
+  await runTest('9. LeadGenWorker saves genuine discovered emails, excludes EMAIL_NOT_FOUND leads, and persists providerDiagnostics', async () => {
     const savedLeads: Lead[] = [];
     let currentJob: LeadGenJob = {
       jobId: 'job_test_email_pipeline',
@@ -579,34 +579,47 @@ export async function runEmailDiscoveryPipelineTests(): Promise<{ passed: number
 
       const finished = await worker.processJob('job_test_email_pipeline', 'org_test');
       assert.strictEqual(finished?.status, 'COMPLETED');
-      assert.strictEqual(savedLeads.length, 2);
+      assert.strictEqual(savedLeads.length, 1, 'Expected only lead with discovered email to be saved');
+      assert.strictEqual(finished?.created, 1);
+      assert.strictEqual(finished?.skipped, 1);
 
       const apex = savedLeads.find((l) => l.company === 'Apex Valves Pvt Ltd')!;
+      assert(apex, 'Expected Apex Valves Pvt Ltd to be saved');
       assert.strictEqual(apex.email, 'sales@apexvalves.io');
       assert.strictEqual(apex.emailStatus, 'UNVERIFIED');
       assert.strictEqual(apex.emailSource, 'WEBSITE_CRAWLER');
 
-      const silent = savedLeads.find((l) => l.company === 'Silent Forgings')!;
-      assert.strictEqual(silent.email, '');
-      assert.strictEqual(silent.emailStatus, 'EMAIL_NOT_FOUND');
-      assert.strictEqual(silent.emailSource, 'NONE');
+      const silentSaved = savedLeads.find((l) => l.company === 'Silent Forgings');
+      assert.strictEqual(silentSaved, undefined, 'Silent Forgings (EMAIL_NOT_FOUND) must NOT be saved as an active lead');
 
       assert(Array.isArray(finished?.providerDiagnostics) && finished!.providerDiagnostics!.length === 8);
       const crawlerDiag = finished!.providerDiagnostics!.find((d: any) => d.providerId === 'website-crawler');
       assert.strictEqual(crawlerDiag.leadsProcessed, 2);
       assert.strictEqual(crawlerDiag.emailsDiscovered, 1);
 
-      // OutreachWorker must still refuse sending to the EMAIL_NOT_FOUND lead
+      // OutreachWorker must still refuse sending to any pre-existing EMAIL_NOT_FOUND lead
+      const legacySilentLead: Lead = {
+        id: 'lead_legacy_silent_1',
+        organizationId: 'org_test',
+        firstName: 'Silent',
+        lastName: 'Forgings',
+        company: 'Silent Forgings',
+        email: '',
+        emailStatus: 'EMAIL_NOT_FOUND',
+        emailSource: 'NONE',
+        status: 'NEW',
+        createdAt: new Date().toISOString(),
+      };
       let blockedReason = '';
       const outreach = new OutreachWorker({
         getCampaignById: async () => ({ id: 'c1', status: 'ACTIVE', organizationId: 'org_test' }),
         getStepsByCampaign: async () => [],
-        getLeadById: async () => silent,
+        getLeadById: async () => legacySilentLead,
         getQueueItemsToProcess: async () => [
-          { id: 'q1', campaignId: 'c1', leadId: silent.id, organizationId: 'org_test', subject: 'Hi', body: 'Test', status: 'QUEUED' },
+          { id: 'q1', campaignId: 'c1', leadId: legacySilentLead.id, organizationId: 'org_test', subject: 'Hi', body: 'Test', status: 'QUEUED' },
         ],
         claimQueueItem: async () => ({
-          id: 'q1', campaignId: 'c1', leadId: silent.id, organizationId: 'org_test', subject: 'Hi', body: 'Test', status: 'QUEUED',
+          id: 'q1', campaignId: 'c1', leadId: legacySilentLead.id, organizationId: 'org_test', subject: 'Hi', body: 'Test', status: 'QUEUED',
         }),
         updateQueueItem: async (_id: string, updates: any) => {
           blockedReason = updates.error || '';

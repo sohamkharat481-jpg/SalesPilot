@@ -16,6 +16,13 @@ import {
 import { AIAgent, AgentTask, AgentMemory, AgentLog, AgentWorkflow, AgentPermission } from '../types/brain';
 import { LeadGenJob } from '../types';
 import { isVerifiedFounderEmail } from '../security/founderAllowlist';
+import {
+  isLeadEligibleForActiveLeads,
+  isLeadArchivedOrDeleted,
+  hasUsableLeadEmail,
+  buildSoftArchiveLeadUpdate,
+  resolveLeadEmailStatus,
+} from '../lib/leadEmailFilter';
 
 const DB_FILE_PATH = path.join(process.cwd(), 'salespilot_db.json');
 const GOOGLE_ACCOUNTS_FILE_PATH = path.join(process.cwd(), 'google_accounts_store.json');
@@ -965,24 +972,47 @@ export class LocalDB {
 
       const { data: leads } = await this.supabase.from('leads').select('*');
       if (leads && leads.length > 0) {
-        const remoteLeads = leads.map(l => ({
-          id: String(l.id),
-          organizationId: l.organization_id,
-          firstName: l.first_name || l.lead_name?.split(' ')[0] || 'Prospect',
-          lastName: l.last_name || l.lead_name?.split(' ').slice(1).join(' ') || '',
-          email: l.email || l.business_email || '',
-          phone: l.phone || '',
-          company: l.company || 'Company',
-          status: l.status || 'NEW',
-          createdAt: l.created_at || new Date().toISOString(),
-          campaignId: l.campaign_id,
-          tags: l.tags || [],
-          source: l.source || 'Database',
-          lastUpdated: l.updated_at || new Date().toISOString(),
-          confidenceScore: l.score || 80,
-          notesList: l.notes ? [{ id: 'n_' + Date.now(), text: typeof l.notes === 'string' ? l.notes : JSON.stringify(l.notes), createdAt: l.created_at || new Date().toISOString() }] : [],
-          enrichment: { website: l.website }
-        }));
+        const remoteLeads = leads.map(l => {
+          let parsedNotes: any = {};
+          if (typeof l.notes === 'string' && l.notes.startsWith('{')) {
+            try {
+              parsedNotes = JSON.parse(l.notes);
+            } catch (_) {}
+          }
+          const customFields = typeof l.custom_fields === 'object' && l.custom_fields !== null ? l.custom_fields : {};
+          const resolvedEmail = l.email || l.business_email || '';
+          const emailStatus = resolveLeadEmailStatus({
+            email: resolvedEmail,
+            emailStatus: l.email_status || customFields.emailStatus || parsedNotes.emailStatus,
+          });
+          return {
+            id: String(l.id),
+            organizationId: l.organization_id,
+            firstName: l.first_name || parsedNotes.firstName || l.lead_name?.split(' ')[0] || 'Prospect',
+            lastName: l.last_name || parsedNotes.lastName || l.lead_name?.split(' ').slice(1).join(' ') || '',
+            email: resolvedEmail,
+            emailStatus,
+            emailSource: l.email_source || customFields.emailSource || parsedNotes.emailSource || (resolvedEmail ? (l.source || 'Database') : 'NONE'),
+            verificationProvider: l.verification_provider || customFields.verificationProvider || parsedNotes.verificationProvider,
+            emailVerifiedAt: l.email_verified_at || customFields.emailVerifiedAt || parsedNotes.emailVerifiedAt,
+            phone: l.phone || '',
+            company: l.company || 'Company',
+            status: l.status || 'NEW',
+            createdAt: l.created_at || new Date().toISOString(),
+            campaignId: l.campaign_id || customFields.campaignId || parsedNotes.campaignId,
+            tags: l.tags || parsedNotes.tags || [],
+            source: l.source || parsedNotes.source || 'Database',
+            lastUpdated: l.updated_at || new Date().toISOString(),
+            confidenceScore: l.score || parsedNotes.confidenceScore || 80,
+            notesList: parsedNotes.notesList || (l.notes && typeof l.notes === 'string' && !l.notes.startsWith('{') ? [{ id: 'n_' + Date.now(), text: l.notes, createdAt: l.created_at || new Date().toISOString() }] : []),
+            timelineList: parsedNotes.timelineList || [],
+            tasksList: parsedNotes.tasksList || [],
+            archivedFromStatus: customFields.archivedFromStatus || parsedNotes.archivedFromStatus,
+            archivedAt: customFields.archivedAt || parsedNotes.archivedAt,
+            archiveReason: customFields.archiveReason || parsedNotes.archiveReason,
+            enrichment: parsedNotes.enrichment || { website: l.website }
+          };
+        });
         const existingMap = new Map(this.db.leads.map(l => [l.id, l]));
         remoteLeads.forEach(rl => existingMap.set(rl.id, rl));
         this.db.leads = Array.from(existingMap.values());
@@ -1885,6 +1915,40 @@ export class LocalDB {
     });
   }
 
+  /**
+   * Automatically archives (soft-deletes) existing leads within a single organization
+   * that have no usable email address (EMAIL_NOT_FOUND, INVALID, empty, or malformed).
+   * Never reads or modifies any other organization's leads. Preserves history and campaignId.
+   */
+  public reconcileOrgLeadsEmailAvailability(organizationId: string): { archivedCount: number; archivedLeadIds: string[] } {
+    if (!organizationId) return { archivedCount: 0, archivedLeadIds: [] };
+    const archivedLeadIds: string[] = [];
+    for (let i = 0; i < this.db.leads.length; i++) {
+      const lead = this.db.leads[i];
+      if ((lead as any).organizationId !== organizationId) continue;
+      if (isLeadArchivedOrDeleted(lead)) continue;
+      if (!hasUsableLeadEmail(lead)) {
+        const archivePatch = buildSoftArchiveLeadUpdate(lead);
+        this.db.leads[i] = { ...lead, ...archivePatch };
+        archivedLeadIds.push(lead.id);
+      }
+    }
+    if (archivedLeadIds.length > 0) {
+      this.save();
+    }
+    return { archivedCount: archivedLeadIds.length, archivedLeadIds };
+  }
+
+  /**
+   * Returns active, email-eligible leads for an organization after reconciling
+   * any email-less active leads via reversible archiving.
+   */
+  public getActiveLeads(organizationId: string | undefined, userId?: string): Lead[] {
+    if (!organizationId) return [];
+    this.reconcileOrgLeadsEmailAvailability(organizationId);
+    return this.getLeads(organizationId, userId).filter(l => isLeadEligibleForActiveLeads(l));
+  }
+
   public getAllLeads(): Lead[] {
     return this.db.leads;
   }
@@ -1926,7 +1990,24 @@ export class LocalDB {
         const leadUser = (this.db.leads[idx] as any).userId || (this.db.leads[idx] as any).user_id || (this.db.leads[idx] as any).createdBy || (this.db.leads[idx] as any).assignedTo;
         if (leadUser && leadUser !== userId) return false;
       }
-      this.db.leads[idx] = { ...this.db.leads[idx], ...data };
+      const currentLead = this.db.leads[idx];
+      const nextLead: Lead = { ...currentLead, ...data };
+      if (!isLeadArchivedOrDeleted(nextLead) && !hasUsableLeadEmail(nextLead)) {
+        const archivePatch = buildSoftArchiveLeadUpdate(nextLead);
+        Object.assign(nextLead, archivePatch);
+      } else if (
+        isLeadArchivedOrDeleted(currentLead) &&
+        currentLead.archivedAt &&
+        data.email !== undefined &&
+        data.status === undefined &&
+        hasUsableLeadEmail(nextLead)
+      ) {
+        nextLead.status = currentLead.archivedFromStatus || 'NEW';
+        nextLead.archivedAt = undefined;
+        nextLead.archiveReason = undefined;
+        nextLead.archivedFromStatus = undefined;
+      }
+      this.db.leads[idx] = nextLead;
       this.save();
       return true;
     }

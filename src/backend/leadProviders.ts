@@ -9,6 +9,7 @@ import {
   globalProviderDiagnostics,
   isEmailRelevantToBusiness,
 } from './emailDiscoveryService';
+import { isGeneratedLeadEmailEligible } from '../lib/leadEmailFilter';
 
 /**
  * Lead Generation Parameters passed from UI / Campaign Config
@@ -728,7 +729,9 @@ export class PeopleDataLabsLeadProvider implements LeadProvider {
         prospect.confidenceScore = scoring.numericScore;
         prospect.scoreReason = scoring.reason;
 
-        if (prospect.company) results.push(prospect);
+        if (prospect.company && isGeneratedLeadEmailEligible(prospect.email, prospect.emailStatus)) {
+          results.push(prospect);
+        }
       }
 
       return results;
@@ -871,7 +874,9 @@ export class ClearbitLeadProvider implements LeadProvider {
         prospect.confidenceScore = scoring.numericScore;
         prospect.scoreReason = scoring.reason;
 
-        results.push(prospect);
+        if (isGeneratedLeadEmailEligible(prospect.email, prospect.emailStatus)) {
+          results.push(prospect);
+        }
       }
 
       return results;
@@ -961,7 +966,7 @@ export class HunterLeadProvider implements LeadProvider {
           providerVerified: hunterValid,
           diagnostics: globalProviderDiagnostics,
         });
-        if (ver.status === 'INVALID') continue;
+        if (!isGeneratedLeadEmailEligible(email, ver.status)) continue;
 
         globalProviderDiagnostics.recordAttempt('hunter', {
           emailsDiscoveredDelta: 1,
@@ -1207,7 +1212,9 @@ export class ApolloLeadProvider implements LeadProvider {
         prospect.confidenceScore = scoring.numericScore;
         prospect.scoreReason = scoring.reason;
 
-        results.push(prospect);
+        if (isGeneratedLeadEmailEligible(prospect.email, prospect.emailStatus)) {
+          results.push(prospect);
+        }
       }
 
       return results;
@@ -1340,7 +1347,9 @@ export class CrunchbaseLeadProvider implements LeadProvider {
         prospect.confidenceScore = scoring.numericScore;
         prospect.scoreReason = scoring.reason;
 
-        results.push(prospect);
+        if (isGeneratedLeadEmailEligible(prospect.email, prospect.emailStatus)) {
+          results.push(prospect);
+        }
       }
 
       return results;
@@ -1489,7 +1498,9 @@ export class GoogleSearchLeadProvider implements LeadProvider {
         prospect.confidenceScore = scoring.numericScore;
         prospect.scoreReason = scoring.reason;
 
-        results.push(prospect);
+        if (isGeneratedLeadEmailEligible(prospect.email, prospect.emailStatus)) {
+          results.push(prospect);
+        }
       }
 
       return results;
@@ -1613,6 +1624,9 @@ export class WebsiteCrawlingLeadProvider implements LeadProvider {
     prospect.confidenceScore = scoring.numericScore;
     prospect.scoreReason = scoring.reason;
 
+    if (!isGeneratedLeadEmailEligible(prospect.email, prospect.emailStatus)) {
+      return [];
+    }
     return [prospect];
   }
 }

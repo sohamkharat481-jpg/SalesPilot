@@ -30,6 +30,7 @@ import { runOutreachTestEmailSuite } from './outreachTestEmail.test';
 import { runGoogleOAuthCallbackDiagnosticsTests } from './googleOAuthCallbackDiagnostics.test';
 import { runEmailDiscoveryPipelineTests } from './emailDiscoveryPipeline.test';
 import { runGoogleMapsM2mAccessTests } from './googleMapsM2mAccess.test';
+import { runEmailAvailabilityFilterTests } from './emailAvailabilityFilter.test';
 
 async function runAllTests() {
   console.log('==================================================');
@@ -346,6 +347,16 @@ async function runAllTests() {
     totalFailed += res.failed;
   } catch (err) {
     console.error('Google Maps M2M Access suite crashed:', err);
+    totalFailed++;
+  }
+
+  // 31. Strict Email Availability Filter & Soft-Archive Suite
+  try {
+    const res = await runEmailAvailabilityFilterTests();
+    totalPassed += res.passed;
+    totalFailed += res.failed;
+  } catch (err) {
+    console.error('Email Availability Filter suite crashed:', err);
     totalFailed++;
   }
 

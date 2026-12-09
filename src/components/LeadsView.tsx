@@ -12,6 +12,7 @@ import { Lead, LeadStatus, LeadNote, LeadTask, LeadTimelineEvent, Campaign, Lead
 import { LeadIntelligenceSection } from './crm/LeadIntelligenceSection';
 import { LeadGenJobsManager } from './crm/LeadGenJobsManager';
 import { getAuthHeaders, authenticatedFetch, getValidSupabaseSession } from '../utils/apiAuth';
+import { isLeadEligibleForActiveLeads } from '../lib/leadEmailFilter';
 
 interface LeadsViewProps {
   leads: Lead[];
@@ -176,27 +177,21 @@ export function LeadsView({
 
       if (res.ok) {
         const data = await res.json();
-        const serverLeads = Array.isArray(data?.leads) ? data.leads : [];
+        const serverLeads: Lead[] = Array.isArray(data?.leads)
+          ? data.leads.filter(isLeadEligibleForActiveLeads)
+          : [];
         console.log("[LEADS_DEBUG] fetch response", {
           status: res.status,
           returnedCount: serverLeads.length
         });
         console.log('[TELEMETRY RELOAD] databaseReturnedCount:', serverLeads.length);
-        if (serverLeads.length > 0) {
-          setLeads(prev => {
-            const mergedMap = new Map<string, Lead>();
-            serverLeads.forEach((l: Lead) => mergedMap.set(l.id, l));
-            prev.forEach((l: Lead) => {
-              if (!mergedMap.has(l.id)) mergedMap.set(l.id, l);
-            });
-            const merged = Array.from(mergedMap.values());
-            console.log("[LEADS_DEBUG] after state update", {
-              stateCount: merged.length
-            });
-            console.log('[TELEMETRY RELOAD] frontendStateCount:', merged.length);
-            return merged;
+        setLeads(() => {
+          console.log("[LEADS_DEBUG] after state update", {
+            stateCount: serverLeads.length
           });
-        }
+          console.log('[TELEMETRY RELOAD] frontendStateCount:', serverLeads.length);
+          return serverLeads;
+        });
       } else {
         console.log("[LEADS_DEBUG] fetch response", {
           status: res.status,
@@ -636,7 +631,7 @@ export function LeadsView({
 
   // 3. FILTER & SORT LEADS
   const filteredAndSortedLeads = useMemo(() => {
-    let result = [...leads];
+    let result = leads.filter(isLeadEligibleForActiveLeads);
 
     // Search term check
     if (search.trim()) {
@@ -900,7 +895,7 @@ export function LeadsView({
       return;
     }
 
-    const exportLeads = leads.filter(l => selectedLeadIds.includes(l.id));
+    const exportLeads = leads.filter(l => selectedLeadIds.includes(l.id) && isLeadEligibleForActiveLeads(l));
     const headers = ['Company', 'Website', 'Industry', 'Country', 'Size', 'Decision Maker', 'Designation', 'Email', 'Phone', 'Score', 'Confidence', 'Status', 'Tags'];
     const rows = exportLeads.map(l => [
       l.company,
@@ -939,7 +934,7 @@ export function LeadsView({
       alert('Please select leads to export.');
       return;
     }
-    const exportLeads = leads.filter(l => selectedLeadIds.includes(l.id));
+    const exportLeads = leads.filter(l => selectedLeadIds.includes(l.id) && isLeadEligibleForActiveLeads(l));
     const content = exportLeads.map(l => `${l.company}\t${l.firstName} ${l.lastName}\t${l.email}\t${l.status}`).join('\n');
     const blob = new Blob([`Company\tContact Name\tEmail\tCRM Stage\n${content}`], { type: 'application/vnd.ms-excel' });
     const url = URL.createObjectURL(blob);
@@ -963,7 +958,7 @@ export function LeadsView({
         const updated = await response.json();
         // Keep name references populated
         const parsed = { ...updated, fullName: `${updated.firstName} ${updated.lastName}` };
-        setLeads(prev => prev.map(l => l.id === leadId ? parsed : l));
+        setLeads(prev => prev.map(l => l.id === leadId ? parsed : l).filter(isLeadEligibleForActiveLeads));
       }
     } catch (err) {
       console.error(err);
@@ -1289,21 +1284,24 @@ export function LeadsView({
           setScraperLogs(prev => [...prev, ...providerLogsList]);
         }
         
-        if (generatedCount > 0 && data.leads && data.leads.length > 0) {
+        const eligibleGeneratedLeads: Lead[] = Array.isArray(data.leads)
+          ? data.leads.filter(isLeadEligibleForActiveLeads)
+          : [];
+        if (generatedCount > 0 && eligibleGeneratedLeads.length > 0) {
           setScraperLogs(prev => [
             ...prev,
-            `[SYSTEM] Sourcing completed! Successfully harvested ${generatedCount} verified B2B leads.`,
+            `[SYSTEM] Sourcing completed! Successfully harvested ${eligibleGeneratedLeads.length} leads with usable emails.`,
             `[SYSTEM] Database Save Count: ${databaseSaveCount}.`
           ]);
           setLeads(prev => {
             const mergedMap = new Map<string, Lead>();
-            data.leads.forEach((l: Lead) => mergedMap.set(l.id, l));
-            prev.forEach((l: Lead) => {
+            eligibleGeneratedLeads.forEach((l: Lead) => mergedMap.set(l.id, l));
+            prev.filter(isLeadEligibleForActiveLeads).forEach((l: Lead) => {
               if (!mergedMap.has(l.id)) mergedMap.set(l.id, l);
             });
             return Array.from(mergedMap.values());
           });
-          setSelectedLeadId(data.leads[0].id);
+          setSelectedLeadId(eligibleGeneratedLeads[0].id);
         } else {
           setScraperLogs(prev => [...prev, `[SYSTEM] ${data.message || data.detailMessage || "No verified leads found."}`]);
         }
@@ -1403,8 +1401,10 @@ export function LeadsView({
           }
         };
 
-        setLeads(prev => [fullyEnrichedLead, ...prev]);
-        setSelectedLeadId(fullyEnrichedLead.id);
+        if (isLeadEligibleForActiveLeads(fullyEnrichedLead)) {
+          setLeads(prev => [fullyEnrichedLead, ...prev]);
+          setSelectedLeadId(fullyEnrichedLead.id);
+        }
         
         // Reset form
         setAddFirstName('');
@@ -1415,6 +1415,9 @@ export function LeadsView({
         setAddTitle('');
         setAddWebsite('');
         setIsAddingLead(false);
+      } else {
+        const errData = await response.json().catch(() => ({}));
+        alert(errData?.error || 'Could not add lead: a valid, usable email address is required.');
       }
     } catch (err) {
       console.error(err);

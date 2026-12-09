@@ -10,6 +10,11 @@ import {
   QueueItemStatus 
 } from '../types/outreach';
 import { Lead } from '../types';
+import {
+  isLeadArchivedOrDeleted,
+  hasUsableLeadEmail,
+  resolveLeadEmailStatus,
+} from '../lib/leadEmailFilter';
 
 export interface OutreachWorkerContext {
   getCampaignById: (campaignId: string, orgId: string) => Promise<OutreachCampaign | null>;
@@ -104,6 +109,20 @@ export class OutreachWorker {
         const leadStatus = (lead.status || '').toUpperCase();
         const leadTags = Array.isArray(lead.tags) ? lead.tags.map(t => t.toUpperCase()) : [];
 
+        // Archived / Deleted exclusion
+        if (isLeadArchivedOrDeleted(lead)) {
+          await this.context.updateQueueItem(
+            claimed.id,
+            {
+              status: 'CANCELLED',
+              error: `Lead is archived/deleted and excluded from outreach campaigns (Status: ${leadStatus || 'ARCHIVED'})`,
+            },
+            claimed.organizationId
+          );
+          cancelled++;
+          continue;
+        }
+
         // Suppression & Eligibility checks
         if (
           leadStatus === 'UNSUBSCRIBED' || 
@@ -129,13 +148,12 @@ export class OutreachWorker {
           continue;
         }
 
-        // 3.5. Validate lead email address (Reject missing, unverified/invalid, or malformed addresses)
-        const recipientEmail = lead.email ? lead.email.trim().toLowerCase() : '';
-        const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-        if (!recipientEmail || !emailRegex.test(recipientEmail) || lead.emailStatus === 'INVALID' || lead.emailStatus === 'EMAIL_NOT_FOUND') {
+        // 3.5. Validate lead email address (Reject missing, INVALID, EMAIL_NOT_FOUND, or malformed addresses; preserve RISKY rules)
+        const resolvedEmailStatus = resolveLeadEmailStatus(lead);
+        if (!hasUsableLeadEmail(lead)) {
           await this.context.updateQueueItem(claimed.id, { 
             status: 'FAILED', 
-            error: `Lead email is missing, invalid, or unverified (email: "${lead.email || 'None'}", status: "${lead.emailStatus || 'NONE'}")`,
+            error: `Lead email is missing, invalid, or unavailable (email: "${lead.email || 'None'}", status: "${lead.emailStatus || resolvedEmailStatus || 'NONE'}")`,
             attempts: (claimed.attempts || 0) + 1
           }, claimed.organizationId);
           failed++;

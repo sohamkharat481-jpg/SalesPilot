@@ -4,6 +4,7 @@ import {
   ChevronRight, Calendar, Clock, Globe, Shield, RefreshCw, AlertCircle, CheckSquare, Square, Users
 } from 'lucide-react';
 import { motion } from 'motion/react';
+import { isLeadEligibleForActiveLeads } from '../../lib/leadEmailFilter';
 
 interface CampaignCreatorProps {
   onSaveCampaign: (campaign: any) => void;
@@ -42,11 +43,11 @@ export function CampaignCreator({ onSaveCampaign, onCancel }: CampaignCreatorPro
         const res = await fetch('/api/v1/leads', { headers });
         const data = await res.json();
         if (data && data.leads) {
-          // Filter leads with valid email and not unsubscribed/suppressed
+          // Filter leads with active, usable email availability and not unsubscribed/suppressed/archived
           const valid = data.leads.filter((l: any) => {
-            if (!l.email || !l.email.includes('@')) return false;
+            if (!isLeadEligibleForActiveLeads(l)) return false;
             const st = (l.status || '').toUpperCase();
-            return !['UNSUBSCRIBED', 'SUPPRESSED', 'BOUNCED', 'NOT_INTERESTED', 'CONVERTED'].includes(st);
+            return !['UNSUBSCRIBED', 'SUPPRESSED', 'BOUNCED', 'NOT_INTERESTED', 'CONVERTED', 'ARCHIVED', 'DELETED'].includes(st);
           });
           setAvailableLeads(valid);
           // Select all valid leads by default

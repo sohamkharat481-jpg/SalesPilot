@@ -13,6 +13,7 @@ import {
 import { Lead, Campaign, Deal, Appointment, IntegrationCredentials, 
   WorkspaceUser, SubscriptionTier, DealStage, SequenceStep, SalesPilotNotification 
  } from './types';
+import { isLeadEligibleForActiveLeads } from './lib/leadEmailFilter';
 import { DashboardView } from './components/DashboardView';
 import { LeadsView } from './components/LeadsView';
 import { CampaignsView } from './components/CampaignsView';
@@ -346,7 +347,7 @@ export default function App() {
         const aptsData = await aptsRes.json().catch(() => ({ appointments: [] }));
         const configData = await configRes.json().catch(() => ({ integrations: {} }));
 
-        const loadedLeads = Array.isArray(leadsData?.leads) ? leadsData.leads : [];
+        const loadedLeads = (Array.isArray(leadsData?.leads) ? leadsData.leads : []).filter(isLeadEligibleForActiveLeads);
         console.log(`[TELEMETRY RELOAD] databaseReturnedCount: ${loadedLeads.length}`);
         setLeads(loadedLeads);
 
@@ -415,6 +416,13 @@ export default function App() {
         body: JSON.stringify(leadData)
       });
       const newLead = await response.json();
+      if (!response.ok) {
+        alert(newLead?.error || 'Could not add lead: a valid, usable email address is required.');
+        return;
+      }
+      if (!isLeadEligibleForActiveLeads(newLead)) {
+        return;
+      }
       setLeads(prev => [newLead, ...prev]);
       
       // Telemetry log and notification push

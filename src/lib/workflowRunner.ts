@@ -4,6 +4,11 @@ import {
   AutomationHistory, Lead, Appointment, AiProposal 
 } from '../types';
 import { GoogleGenAI } from '@google/genai';
+import {
+  isUsableEmailFormat,
+  hasUsableLeadEmail,
+  buildSoftArchiveLeadUpdate,
+} from './leadEmailFilter';
 
 const db = LocalDB.getInstance();
 
@@ -368,13 +373,20 @@ export class WorkflowRunner {
 
     switch (actionType) {
       case 'CREATE_LEAD': {
+        const email = typeof config.email === 'string' ? config.email.trim() : '';
+        const requestedEmailStatus = config.emailStatus;
+        if (!isUsableEmailFormat(email) || requestedEmailStatus === 'EMAIL_NOT_FOUND' || requestedEmailStatus === 'INVALID') {
+          return {
+            message: 'Skipped CRM lead creation: no usable email address available (EMAIL_NOT_FOUND).',
+            error: true
+          };
+        }
         const leadId = 'led_' + Math.random().toString(36).substring(2, 11);
         const nameParts = (config.name || config.firstName || 'Workflow Lead').split(' ');
         const firstName = nameParts[0];
         const lastName = nameParts.slice(1).join(' ') || 'User';
-        const email = config.email || '';
-        const emailStatus = config.email ? 'UNVERIFIED' : 'EMAIL_NOT_FOUND';
-        const emailSource = config.email ? 'WORKFLOW' : 'NONE';
+        const emailStatus = requestedEmailStatus === 'VERIFIED' || requestedEmailStatus === 'RISKY' ? requestedEmailStatus : 'UNVERIFIED';
+        const emailSource = 'WORKFLOW';
         const newLead: Lead = {
           id: leadId,
           firstName,
@@ -400,13 +412,21 @@ export class WorkflowRunner {
         if (!leadId) {
           return { message: 'Failed to update lead: No Lead ID found in run context.', error: true };
         }
+        const existingLead = db.getLeadById(leadId, run.organizationId);
         const updates: any = {};
         if (config.firstName !== undefined) updates.firstName = config.firstName;
         if (config.lastName !== undefined) updates.lastName = config.lastName;
         if (config.email !== undefined) updates.email = config.email;
+        if (config.emailStatus !== undefined) updates.emailStatus = config.emailStatus;
         if (config.company !== undefined) updates.company = config.company;
         if (config.status !== undefined) updates.status = config.status;
-        db.updateLead(leadId, updates);
+        if (existingLead) {
+          const merged = { ...existingLead, ...updates };
+          if (!hasUsableLeadEmail(merged)) {
+            Object.assign(updates, buildSoftArchiveLeadUpdate(merged));
+          }
+        }
+        db.updateLead(leadId, updates, run.organizationId);
         return { 
           message: `Successfully updated CRM Lead fields: ID ${leadId}`, 
           details: JSON.stringify(updates) 

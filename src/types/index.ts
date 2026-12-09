@@ -262,6 +262,9 @@ export interface Lead {
   notesList?: LeadNote[];
   tasksList?: LeadTask[];
   timelineList?: LeadTimelineEvent[];
+  archivedFromStatus?: LeadStatus;
+  archivedAt?: string;
+  archiveReason?: string;
   source?: string;
   provider?: string;
   updatedAt?: string;

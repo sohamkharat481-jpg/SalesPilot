@@ -5,6 +5,7 @@ import {
   ProviderDiagnosticsTracker,
   globalProviderDiagnostics,
 } from './emailDiscoveryService';
+import { isGeneratedLeadEmailEligible, isUsableEmailFormat } from '../lib/leadEmailFilter';
 
 export interface LeadGenWorkerContext {
   getJobById: (jobId: string, orgId: string) => Promise<LeadGenJob | null>;
@@ -374,7 +375,7 @@ export class LeadGenWorker {
       let skippedCount = Number(claimedJob.skipped) || 0;
       let processedCount = Number(claimedJob.processed) || 0;
 
-      const candidatesToProcess = candidates.slice(0, countToGenerate * 2);
+      const candidatesToProcess = candidates;
       const totalToProcess = candidatesToProcess.length;
 
       for (let i = 0; i < totalToProcess && createdCount < totalWanted; i++) {
@@ -426,23 +427,35 @@ export class LeadGenWorker {
         const companyClean = cand.company.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
 
         // 3. Multi-provider Email Discovery & Verification (Website Crawler -> Hunter -> Apollo -> PDL -> Clearbit -> Serper)
-        const discovery = await discoverAndVerifyLeadEmail({
-          company: cand.company,
-          website: cand.website,
-          firstName: cand.firstName,
-          lastName: cand.lastName,
-          existingEmail: cand.email || undefined,
-          existingEmailSource: cand.emailSource || cand.source,
-          existingEmailVerified: cand.emailStatus === 'VERIFIED',
-          keys: {
-            hunterKey,
-            apolloKey,
-            pdlKey,
-            clearbitKey,
-            serperKey,
-          },
-          diagnostics: runDiagnostics,
-        });
+        let discovery: Awaited<ReturnType<typeof discoverAndVerifyLeadEmail>>;
+        try {
+          discovery = await discoverAndVerifyLeadEmail({
+            company: cand.company,
+            website: cand.website,
+            firstName: cand.firstName,
+            lastName: cand.lastName,
+            existingEmail: cand.email || undefined,
+            existingEmailSource: cand.emailSource || cand.source,
+            existingEmailVerified: cand.emailStatus === 'VERIFIED' && isUsableEmailFormat(cand.email),
+            keys: {
+              hunterKey,
+              apolloKey,
+              pdlKey,
+              clearbitKey,
+              serperKey,
+            },
+            diagnostics: runDiagnostics,
+          });
+        } catch (discErr: any) {
+          console.warn(`[LEAD WORKER] Email discovery failed/timed out for "${cand.company}":`, discErr?.message || discErr);
+          discovery = {
+            email: '',
+            emailStatus: 'EMAIL_NOT_FOUND',
+            emailSource: 'NONE',
+            discoveredEmails: [],
+            diagnostics: [`Email discovery error/timeout: ${discErr?.message || String(discErr)}`],
+          };
+        }
 
         const email = discovery.email || '';
         const emailStatus = discovery.emailStatus;
@@ -450,7 +463,18 @@ export class LeadGenWorker {
         const verificationProvider = discovery.verificationProvider;
         const emailVerifiedAt = discovery.emailVerifiedAt;
 
-        if (email && seenEmails.has(normalizeString(email))) {
+        if (!isGeneratedLeadEmailEligible(email, emailStatus)) {
+          console.log(`[LEAD WORKER] Candidate "${cand.company}" excluded: no usable email found (status: ${emailStatus || 'MISSING'}, source: ${emailSource})`);
+          skippedCount++;
+          await this.context.updateJob(jobId, {
+            processed: processedCount,
+            skipped: skippedCount,
+            updatedAt: new Date().toISOString()
+          }, organizationId);
+          continue;
+        }
+
+        if (seenEmails.has(normalizeString(email))) {
           console.log(`[LEAD WORKER] Candidate "${cand.company}" discarded: duplicate email "${email}"`);
           skippedCount++;
           await this.context.updateJob(jobId, {
@@ -460,9 +484,7 @@ export class LeadGenWorker {
           }, organizationId);
           continue;
         }
-        if (email) {
-          seenEmails.add(normalizeString(email));
-        }
+        seenEmails.add(normalizeString(email));
 
         const leadScoreResult = calculateLeadScore({
           company: cand.company,
