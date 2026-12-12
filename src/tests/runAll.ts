@@ -31,6 +31,7 @@ import { runGoogleOAuthCallbackDiagnosticsTests } from './googleOAuthCallbackDia
 import { runEmailDiscoveryPipelineTests } from './emailDiscoveryPipeline.test';
 import { runGoogleMapsM2mAccessTests } from './googleMapsM2mAccess.test';
 import { runEmailAvailabilityFilterTests } from './emailAvailabilityFilter.test';
+import { runOutreachSchedulingUpgradeTestSuite } from './outreachSchedulingUpgrade.test';
 
 async function runAllTests() {
   console.log('==================================================');
@@ -357,6 +358,16 @@ async function runAllTests() {
     totalFailed += res.failed;
   } catch (err) {
     console.error('Email Availability Filter suite crashed:', err);
+    totalFailed++;
+  }
+
+  // 32. Outreach Engine Complete Scheduling, Personalization & Targeting Suite
+  try {
+    const res = await runOutreachSchedulingUpgradeTestSuite();
+    totalPassed += res.passed;
+    totalFailed += res.failed;
+  } catch (err) {
+    console.error('Outreach Scheduling Upgrade suite crashed:', err);
     totalFailed++;
   }
 

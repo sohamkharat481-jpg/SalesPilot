@@ -48,8 +48,10 @@ import { VoiceCallRecord, CallStatus, CallOutcome, ManualCallActivity, ManualCal
 import { normalizePhoneNumber } from './src/utils/phoneUtils';
 import { 
   OutreachCampaign, OutreachStep, OutreachQueueItem, 
-  OutreachMessage, OutreachReply, OutreachEvent, QueueItemStatus 
+  OutreachMessage, OutreachReply, OutreachEvent, QueueItemStatus, OutreachDeliveryLog
 } from './src/types/outreach';
+import { formatUtcToLocal } from './src/lib/outreachScheduling';
+import { filterLeadsByTargeting } from './src/lib/outreachTargeting';
 import { 
   executeAiCompletion, 
   getPromptTemplates, 
@@ -3646,27 +3648,134 @@ async function startServer() {
     },
     updateLeadStatus: async (leadId: string, status: string, orgId: string) => {
       return localDb.updateLead(leadId, { status: status as any }, orgId);
+    },
+    updateCampaignStatus: async (campaignId: string, status: CampaignStatus, orgId: string, executionError?: string) => {
+      localDb.updateOutreachCampaignStatus(campaignId, status, orgId);
+      if (executionError) {
+        const camp = localDb.getOutreachCampaignById(campaignId, orgId);
+        if (camp) {
+          camp.executionError = executionError;
+          localDb.save();
+        }
+      }
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        try {
+          await supabase.from('outreach_campaigns').update({
+            status,
+            updated_at: new Date().toISOString()
+          }).eq('id', campaignId).eq('organization_id', orgId);
+          await supabase.from('campaigns').update({
+            status,
+            updated_at: new Date().toISOString()
+          }).eq('id', campaignId).eq('organization_id', orgId);
+        } catch (e) {}
+      }
+      return true;
+    },
+    getQueueItemsForCampaign: async (campaignId: string, orgId: string) => {
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        try {
+          const { data, error } = await supabase
+            .from('outreach_queue')
+            .select('*')
+            .eq('campaign_id', campaignId)
+            .eq('organization_id', orgId);
+          if (!error && data && data.length > 0) {
+            return data.map(item => ({
+              id: item.id,
+              organizationId: item.organization_id,
+              campaignId: item.campaign_id,
+              stepId: item.step_id,
+              stepNumber: item.step_number,
+              leadId: item.lead_id,
+              recipientEmail: item.recipient_email,
+              recipientName: item.recipient_name,
+              subject: item.subject,
+              body: item.body,
+              status: item.status,
+              scheduledAt: item.scheduled_at,
+              sentAt: item.sent_at,
+              messageId: item.message_id,
+              providerMessageId: item.provider_message_id,
+              error: item.error,
+              attempts: item.attempts || 0,
+              lockedAt: item.locked_at,
+              createdAt: item.created_at,
+              updatedAt: item.updated_at
+            }));
+          }
+        } catch (err) {}
+      }
+      return (localDb.db.outreachQueue || []).filter(item => 
+        item.campaignId === campaignId && item.organizationId === orgId
+      );
     }
   });
 
-  // Development-only background queue processing loop (Disabled in production; production uses Vercel Cron)
-  if (process.env.NODE_ENV === 'development' && process.env.ENABLE_DEV_OUTREACH_WORKER === 'true') {
-    setInterval(() => {
-      outreachWorker.processQueue(20).catch(err => {
-        console.warn('[OUTREACH WORKER INTERVAL NOTICE]', err);
-      });
-    }, 30000);
-  }
+  // Authoritative scheduled outreach sweeper: checks scheduled campaigns and triggers queue delivery
+  const sweepAndProcessScheduledOutreach = async () => {
+    try {
+      const now = Date.now();
+      const nowIso = new Date().toISOString();
+
+      // 1. Wake scheduled campaigns whose execution time has arrived
+      const allCamps = localDb.db.outreachCampaigns || [];
+      for (const camp of allCamps) {
+        if (camp.status === 'SCHEDULED' && camp.scheduledAt) {
+          const targetTime = new Date(camp.scheduledAt).getTime();
+          if (targetTime <= now) {
+            camp.status = 'PROCESSING';
+            camp.updatedAt = nowIso;
+            localDb.save();
+
+            // Unblock any waiting queue items scheduled for or before now
+            if (localDb.db.outreachQueue) {
+              for (const q of localDb.db.outreachQueue) {
+                if (q.campaignId === camp.id && q.status === 'WAITING' && new Date(q.scheduledAt).getTime() <= now) {
+                  q.status = 'QUEUED';
+                  q.updatedAt = nowIso;
+                }
+              }
+              localDb.save();
+            }
+
+            const supabase = getSupabaseClient();
+            if (supabase) {
+              try {
+                await supabase.from('outreach_campaigns').update({ status: 'PROCESSING', updated_at: nowIso }).eq('id', camp.id);
+                await supabase.from('campaigns').update({ status: 'PROCESSING', updated_at: nowIso }).eq('id', camp.id);
+                await supabase.from('outreach_queue').update({ status: 'QUEUED', updated_at: nowIso }).eq('campaign_id', camp.id).eq('status', 'WAITING').lte('scheduled_at', nowIso);
+              } catch (e) {}
+            }
+          }
+        }
+      }
+
+      // 2. Process all ready queue items (queued or waiting where scheduled_at <= now)
+      await outreachWorker.processQueue(20);
+    } catch (err) {
+      console.warn('[OUTREACH SCHEDULER SWEEPER ERROR]', err);
+    }
+  };
+
+  // Durable background interval (runs every 10 seconds in all environments)
+  const outreachSweeperInterval = setInterval(() => {
+    sweepAndProcessScheduledOutreach().catch(err => {
+      console.warn('[OUTREACH WORKER INTERVAL NOTICE]', err);
+    });
+  }, 10000);
 
   // Throttled Request-Piggyback Queue Processing Helper (Hobby Vercel architecture)
   let lastPiggybackDrainTime = 0;
-  const PIGGYBACK_DRAIN_INTERVAL_MS = 45000; // 45 seconds throttle interval per server instance
+  const PIGGYBACK_DRAIN_INTERVAL_MS = 15000; // 15 seconds throttle interval per server instance
 
   const triggerThrottledPiggybackDrain = () => {
     const now = Date.now();
     if (now - lastPiggybackDrainTime >= PIGGYBACK_DRAIN_INTERVAL_MS) {
       lastPiggybackDrainTime = now;
-      outreachWorker.processQueue(20).catch(err => {
+      sweepAndProcessScheduledOutreach().catch(err => {
         console.warn('[OUTREACH PIGGYBACK DRAIN NOTICE]', err);
       });
     }
@@ -10038,7 +10147,19 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
       return res.status(403).json({ error: "Access denied: 'Manage Campaigns' permission required." });
     }
 
-    const { name, targetLeadIds, dailyLimit, steps } = req.body;
+    const { 
+      name, 
+      targetLeadIds, 
+      dailyLimit, 
+      steps,
+      scheduledAt,
+      startDate,
+      scheduleTime,
+      timezone = 'Asia/Kolkata',
+      targetIndustries,
+      targetingFilters
+    } = req.body;
+
     if (!name || !name.trim()) return res.status(400).json({ error: 'Campaign name is required.' });
     if (!targetLeadIds || !Array.isArray(targetLeadIds) || targetLeadIds.length === 0) {
       return res.status(400).json({ error: 'At least one target lead must be selected.' });
@@ -10061,6 +10182,17 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
     if (validLeadIds.length === 0) {
       return res.status(400).json({ error: 'None of the selected leads have an available, active email address for outreach.' });
     }
+
+    // Compute authoritative UTC scheduled timestamp
+    let effectiveScheduledAt: string | undefined = undefined;
+    if (scheduledAt) {
+      effectiveScheduledAt = new Date(scheduledAt).toISOString();
+    } else if (startDate) {
+      effectiveScheduledAt = parseLocalDateTimeToUtc(`${startDate}T${scheduleTime || '10:00'}`, timezone || 'Asia/Kolkata').toISOString();
+    }
+
+    const isFutureSchedule = effectiveScheduledAt ? new Date(effectiveScheduledAt).getTime() > Date.now() : false;
+    const initialStatus: CampaignStatus = isFutureSchedule ? 'SCHEDULED' : 'DRAFT';
 
     // Idempotency check: prevent duplicate campaign creation if exact same name and lead selection submitted within the last 15 seconds
     const existingCampaigns = localDb.getOutreachCampaigns(orgId);
@@ -10103,9 +10235,13 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
       id: campaignId,
       organizationId: orgId,
       name: name.trim(),
-      status: 'DRAFT',
+      status: initialStatus,
       targetLeadIds: validLeadIds,
       dailyLimit: Math.min(Math.max(Number(dailyLimit) || 20, 1), 50),
+      scheduledAt: effectiveScheduledAt,
+      timezone: timezone || 'Asia/Kolkata',
+      targetIndustries: Array.isArray(targetIndustries) ? targetIndustries : [],
+      targetingFilters: typeof targetingFilters === 'object' ? targetingFilters : {},
       createdAt: now,
       updatedAt: now
     };
@@ -10238,7 +10374,7 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
     }
   });
 
-  // Start/Activate Outreach Campaign
+  // Start/Activate or Schedule Outreach Campaign
   app.post('/api/v1/outreach/campaigns/:campaignId/start', async (req, res) => {
     const user = getAuthenticatedUser(req);
     if (!user) return res.status(401).json({ error: 'Unauthorized. Authentication token required.' });
@@ -10275,7 +10411,27 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
       return res.status(400).json({ error: 'No eligible leads with valid email addresses found for this campaign.' });
     }
 
+    // Scheduling evaluation
+    const { 
+      scheduledAt: reqScheduledAt, 
+      startDate: reqStartDate, 
+      scheduleTime: reqScheduleTime, 
+      timezone: reqTimezone 
+    } = req.body || {};
+
+    let effectiveScheduledAt = reqScheduledAt || campaign.scheduledAt;
+    const effectiveTimezone = reqTimezone || campaign.timezone || 'Asia/Kolkata';
+
+    if (!effectiveScheduledAt && reqStartDate) {
+      effectiveScheduledAt = parseLocalDateTimeToUtc(`${reqStartDate}T${reqScheduleTime || '10:00'}`, effectiveTimezone).toISOString();
+    }
+
     const now = new Date().toISOString();
+    const isFuture = effectiveScheduledAt ? new Date(effectiveScheduledAt).getTime() > Date.now() : false;
+    const itemScheduledAt = isFuture ? effectiveScheduledAt : now;
+    const queueStatus: QueueItemStatus = isFuture ? 'WAITING' : 'QUEUED';
+    const campaignNewStatus: CampaignStatus = isFuture ? 'SCHEDULED' : 'PROCESSING';
+
     const canonicalIdentity = await resolveCanonicalGoogleIdentity(req, user, orgId);
     const queueItemsToEnqueue: OutreachQueueItem[] = [];
 
@@ -10292,8 +10448,8 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
         recipientName: lead.name || `${lead.firstName || ''} ${lead.lastName || ''}`.trim(),
         subject: step1.subjectTemplate,
         body: step1.bodyTemplate,
-        status: 'QUEUED',
-        scheduledAt: now,
+        status: queueStatus,
+        scheduledAt: itemScheduledAt,
         attempts: 0,
         createdAt: now,
         updatedAt: now
@@ -10322,28 +10478,52 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
             attempts: q.attempts
           })));
 
-          await supabase.from('outreach_campaigns').update({ status: 'ACTIVE', updated_at: now }).eq('id', campaignId);
+          await supabase.from('outreach_campaigns').update({ 
+            status: campaignNewStatus, 
+            updated_at: now 
+          }).eq('id', campaignId);
         } catch (dbErr) {
           console.warn('[OUTREACH START SUPABASE NOTICE]', dbErr);
         }
       }
 
-      localDb.updateOutreachCampaignStatus(campaignId, 'ACTIVE', orgId);
+      localDb.updateOutreachCampaignStatus(campaignId, campaignNewStatus, orgId);
+      const updatedCamp = localDb.getOutreachCampaignById(campaignId, orgId);
+      if (updatedCamp) {
+        updatedCamp.scheduledAt = effectiveScheduledAt;
+        updatedCamp.timezone = effectiveTimezone;
+        localDb.save();
+      }
 
       await outreachWorker.context.logEvent({
         id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
         organizationId: orgId,
         campaignId,
-        eventType: 'campaign_started',
-        details: { activeLeadsCount: eligibleLeads.length },
+        eventType: isFuture ? 'campaign_scheduled' : 'campaign_started',
+        details: { 
+          activeLeadsCount: eligibleLeads.length, 
+          isScheduled: isFuture,
+          scheduledAt: effectiveScheduledAt, 
+          timezone: effectiveTimezone 
+        },
         createdAt: now
       });
 
-      outreachWorker.processQueue(20).catch(err => console.warn('[OUTREACH IMMEDIATE WORKER NOTICE]', err));
+      // Immediate processing ONLY if not scheduled for the future
+      if (!isFuture) {
+        outreachWorker.processQueue(20).catch(err => console.warn('[OUTREACH IMMEDIATE WORKER NOTICE]', err));
+      }
 
       res.json({
         success: true,
-        message: `Activated campaign "${campaign.name}" for ${eligibleLeads.length} target leads.`,
+        campaignId,
+        status: campaignNewStatus,
+        isScheduled: isFuture,
+        scheduledAt: effectiveScheduledAt || null,
+        timezone: effectiveTimezone,
+        message: isFuture
+          ? `Campaign scheduled for delivery on ${formatUtcToLocal(effectiveScheduledAt!, effectiveTimezone)} (${effectiveTimezone}) for ${eligibleLeads.length} recipients.`
+          : `Activated campaign "${campaign.name}" for ${eligibleLeads.length} target leads. Delivery processing started.`,
         totalRecipients: eligibleLeads.length,
         recipients: eligibleLeads.map(l => ({ id: l.id, name: l.name, email: l.email, company: l.company || l.companyName }))
       });
@@ -10351,6 +10531,102 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
       console.error('[OUTREACH START CAMPAIGN ERROR]', err);
       res.status(500).json({ error: 'Failed to start campaign.' });
     }
+  });
+
+  // Cancel Outreach Campaign
+  app.post('/api/v1/outreach/campaigns/:campaignId/cancel', async (req, res) => {
+    const user = getAuthenticatedUser(req);
+    if (!user) return res.status(401).json({ error: 'Unauthorized.' });
+    const { orgId, error, status: errStatus } = resolveVerifiedOrganizationId(req, user);
+    if (error || !orgId) return res.status(errStatus || 403).json({ error: error || 'Access denied.' });
+
+    if (!hasPermission(user.id, orgId, 'Manage Campaigns')) {
+      return res.status(403).json({ error: "Access denied: 'Manage Campaigns' permission required." });
+    }
+
+    const { campaignId } = req.params;
+    const campaign = localDb.getOutreachCampaignById(campaignId, orgId);
+    if (!campaign) return res.status(404).json({ error: 'Campaign not found or access denied.' });
+
+    localDb.updateOutreachCampaignStatus(campaignId, 'CANCELLED', orgId);
+
+    // Cancel all queued/waiting items for this campaign
+    const queue = localDb.getOutreachQueue(orgId);
+    for (const q of queue) {
+      if (q.campaignId === campaignId && (q.status === 'QUEUED' || q.status === 'WAITING' || q.status === 'PROCESSING')) {
+        localDb.updateOutreachQueueItem(q.id, { status: 'CANCELLED', error: 'Campaign was cancelled by user' }, orgId);
+      }
+    }
+
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      try {
+        await supabase.from('outreach_campaigns').update({ status: 'CANCELLED', updated_at: new Date().toISOString() }).eq('id', campaignId).eq('organization_id', orgId);
+        await supabase.from('campaigns').update({ status: 'CANCELLED', updated_at: new Date().toISOString() }).eq('id', campaignId).eq('organization_id', orgId);
+        await supabase.from('outreach_queue').update({ status: 'CANCELLED', updated_at: new Date().toISOString() }).eq('campaign_id', campaignId).in('status', ['QUEUED', 'WAITING', 'PROCESSING']);
+      } catch (e) {}
+    }
+
+    await outreachWorker.context.logEvent({
+      id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      organizationId: orgId,
+      campaignId,
+      eventType: 'campaign_cancelled',
+      details: { campaignName: campaign.name },
+      createdAt: new Date().toISOString()
+    });
+
+    res.json({ success: true, message: `Campaign "${campaign.name}" has been cancelled.` });
+  });
+
+  // Get Detailed Outreach Campaign Delivery Logs
+  app.get('/api/v1/outreach/campaigns/:campaignId/logs', async (req, res) => {
+    const user = getAuthenticatedUser(req);
+    if (!user) return res.status(401).json({ error: 'Unauthorized.' });
+    const { orgId, error, status } = resolveVerifiedOrganizationId(req, user);
+    if (error || !orgId) return res.status(status || 403).json({ error: error || 'Access denied.' });
+
+    const { campaignId } = req.params;
+    const campaign = localDb.getOutreachCampaignById(campaignId, orgId);
+    if (!campaign) return res.status(404).json({ error: 'Campaign not found or access denied.' });
+
+    const queue = localDb.getOutreachQueue(orgId).filter(q => q.campaignId === campaignId);
+    const messages = localDb.getOutreachMessages(orgId).filter(m => m.campaignId === campaignId);
+    const leads = localDb.getLeads(orgId);
+
+    const logs: OutreachDeliveryLog[] = queue.map(q => {
+      const lead = leads.find(l => l.id === q.leadId);
+      const sentMsg = messages.find(m => m.queueId === q.id || (m.leadId === q.leadId && m.stepNumber === q.stepNumber));
+      return {
+        id: q.id,
+        campaignId: q.campaignId,
+        leadId: q.leadId,
+        leadName: q.recipientName || lead?.name || 'Lead',
+        recipientEmail: q.recipientEmail,
+        company: lead?.company || (lead as any)?.companyName || 'N/A',
+        stepNumber: q.stepNumber,
+        status: q.status,
+        scheduledAt: q.scheduledAt,
+        sentAt: q.sentAt || sentMsg?.sentAt,
+        attempts: q.attempts || 0,
+        error: q.error,
+        providerMessageId: q.providerMessageId || sentMsg?.providerMessageId,
+        subject: q.subject
+      };
+    });
+
+    res.json({
+      campaignId,
+      campaignName: campaign.name,
+      status: campaign.status,
+      scheduledAt: campaign.scheduledAt,
+      timezone: campaign.timezone,
+      totalRecipients: logs.length,
+      sentCount: logs.filter(l => l.status === 'SENT').length,
+      failedCount: logs.filter(l => l.status === 'FAILED').length,
+      waitingCount: logs.filter(l => l.status === 'WAITING' || l.status === 'QUEUED').length,
+      logs
+    });
   });
 
   // Pause Outreach Campaign

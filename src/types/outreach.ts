@@ -1,4 +1,15 @@
-export type CampaignStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'STOPPED';
+export type CampaignStatus = 
+  | 'DRAFT' 
+  | 'SCHEDULED' 
+  | 'PROCESSING' 
+  | 'ACTIVE' 
+  | 'PARTIALLY_SENT' 
+  | 'SENT' 
+  | 'COMPLETED' 
+  | 'PAUSED' 
+  | 'FAILED' 
+  | 'CANCELLED' 
+  | 'STOPPED';
 
 export type QueueItemStatus = 
   | 'QUEUED'
@@ -25,6 +36,9 @@ export type ReplyClassification =
 export type OutreachEventType = 
   | 'campaign_created'
   | 'campaign_started'
+  | 'campaign_scheduled'
+  | 'campaign_processing'
+  | 'campaign_completed'
   | 'email_queued'
   | 'email_sent'
   | 'email_failed'
@@ -35,6 +49,7 @@ export type OutreachEventType =
   | 'unsubscribe_detected'
   | 'campaign_paused'
   | 'campaign_resumed'
+  | 'campaign_cancelled'
   | 'campaign_stopped'
   | 'test_email_sent'
   | 'campaign_deleted';
@@ -51,6 +66,23 @@ export interface OutreachStep {
   updatedAt: string;
 }
 
+export interface OutreachDeliveryLog {
+  id: string;
+  campaignId: string;
+  leadId: string;
+  leadName?: string;
+  recipientEmail: string;
+  company?: string;
+  stepNumber: number;
+  status: QueueItemStatus;
+  scheduledAt: string;
+  sentAt?: string;
+  attempts: number;
+  error?: string;
+  providerMessageId?: string;
+  subject?: string;
+}
+
 export interface OutreachCampaign {
   id: string;
   organizationId: string;
@@ -59,7 +91,13 @@ export interface OutreachCampaign {
   name: string;
   status: CampaignStatus;
   targetLeadIds: string[];
+  targetAudience?: string;
   dailyLimit: number;
+  scheduledAt?: string;
+  timezone?: string;
+  targetIndustries?: string[];
+  targetingFilters?: Record<string, any>;
+  executionError?: string;
   steps?: OutreachStep[];
   createdBy?: string;
   createdAt: string;

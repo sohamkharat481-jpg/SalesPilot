@@ -314,7 +314,7 @@ export async function runOutreachCronTestSuite() {
   }];
 
   const resPaused = await worker.processQueue(20);
-  assert(queue.find(q => q.id === 'q_paused')?.status === 'CANCELLED' && resPaused.sent === 0, 'Test 11: Paused campaign skips and cancels queued sends');
+  assert(queue.find(q => q.id === 'q_paused')?.status === 'WAITING' && resPaused.sent === 0, 'Test 11: Paused campaign skips and holds queued sends');
 
   // Reset campaign status
   campaigns[0].status = 'ACTIVE';

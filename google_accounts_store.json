@@ -1187,6 +1187,87 @@
       "organizationId": "org_gcal_conn_test_1796845635538",
       "userId": "usr_invalid",
       "createdAt": "2026-12-09T19:47:15.538Z"
+    },
+    {
+      "email": "usera@gcalconn.com",
+      "fullName": "User A Calendar",
+      "accessToken": "mock_valid_token_a",
+      "refreshToken": "mock_refresh_token_a",
+      "expiresAt": "2026-12-12T20:01:48.263Z",
+      "status": "CONNECTED",
+      "organizationId": "org_gcal_conn_test_1797102108263",
+      "userId": "usr_gcal_conn_a",
+      "createdAt": "2026-12-12T19:01:48.263Z",
+      "calendarId": "primary",
+      "scopes": [
+        "https://www.googleapis.com/auth/calendar",
+        "https://www.googleapis.com/auth/calendar.events"
+      ],
+      "lastVerifiedAt": "2026-12-12T19:01:48.263Z"
+    },
+    {
+      "email": "invalid@gcalconn.com",
+      "fullName": "Invalid User",
+      "accessToken": "mock_invalid_token",
+      "expiresAt": "2026-12-12T20:01:48.263Z",
+      "status": "REAUTH_REQUIRED",
+      "organizationId": "org_gcal_conn_test_1797102108263",
+      "userId": "usr_invalid",
+      "createdAt": "2026-12-12T19:01:48.263Z"
+    },
+    {
+      "email": "usera@gcalconn.com",
+      "fullName": "User A Calendar",
+      "accessToken": "mock_valid_token_a",
+      "refreshToken": "mock_refresh_token_a",
+      "expiresAt": "2026-12-12T20:02:13.439Z",
+      "status": "CONNECTED",
+      "organizationId": "org_gcal_conn_test_1797102133439",
+      "userId": "usr_gcal_conn_a",
+      "createdAt": "2026-12-12T19:02:13.439Z",
+      "calendarId": "primary",
+      "scopes": [
+        "https://www.googleapis.com/auth/calendar",
+        "https://www.googleapis.com/auth/calendar.events"
+      ],
+      "lastVerifiedAt": "2026-12-12T19:02:13.439Z"
+    },
+    {
+      "email": "invalid@gcalconn.com",
+      "fullName": "Invalid User",
+      "accessToken": "mock_invalid_token",
+      "expiresAt": "2026-12-12T20:02:13.439Z",
+      "status": "REAUTH_REQUIRED",
+      "organizationId": "org_gcal_conn_test_1797102133439",
+      "userId": "usr_invalid",
+      "createdAt": "2026-12-12T19:02:13.439Z"
+    },
+    {
+      "email": "usera@gcalconn.com",
+      "fullName": "User A Calendar",
+      "accessToken": "mock_valid_token_a",
+      "refreshToken": "mock_refresh_token_a",
+      "expiresAt": "2026-12-12T20:06:02.003Z",
+      "status": "CONNECTED",
+      "organizationId": "org_gcal_conn_test_1797102362002",
+      "userId": "usr_gcal_conn_a",
+      "createdAt": "2026-12-12T19:06:02.003Z",
+      "calendarId": "primary",
+      "scopes": [
+        "https://www.googleapis.com/auth/calendar",
+        "https://www.googleapis.com/auth/calendar.events"
+      ],
+      "lastVerifiedAt": "2026-12-12T19:06:02.003Z"
+    },
+    {
+      "email": "invalid@gcalconn.com",
+      "fullName": "Invalid User",
+      "accessToken": "mock_invalid_token",
+      "expiresAt": "2026-12-12T20:06:02.003Z",
+      "status": "REAUTH_REQUIRED",
+      "organizationId": "org_gcal_conn_test_1797102362002",
+      "userId": "usr_invalid",
+      "createdAt": "2026-12-12T19:06:02.003Z"
     }
   ],
   "gmailAccounts": [
@@ -1217,7 +1298,7 @@
       "email": "user1_clean_test@example.com",
       "accessToken": "ya29.valid_test_access_token_12345",
       "refreshToken": "1//refresh_token_user1",
-      "expiresAt": "2026-12-09T20:47:23.259Z",
+      "expiresAt": "2026-12-12T20:06:07.551Z",
       "status": "CONNECTED",
       "scopes": [
         "https://www.googleapis.com/auth/gmail.send"
@@ -1230,7 +1311,7 @@
       "email": "unowned_test@example.com",
       "accessToken": "ya29.valid_test_access_token_12345",
       "refreshToken": "",
-      "expiresAt": "2026-12-09T20:47:23.259Z",
+      "expiresAt": "2026-12-12T20:06:07.551Z",
       "status": "CONNECTED"
     },
     {
@@ -1240,7 +1321,7 @@
       "email": "expired_no_refresh_test@example.com",
       "accessToken": "ya29.valid_test_access_token_12345",
       "refreshToken": "",
-      "expiresAt": "2026-12-09T18:47:23.259Z",
+      "expiresAt": "2026-12-12T18:06:07.551Z",
       "status": "CONNECTED"
     },
     {
@@ -1260,7 +1341,7 @@
       "email": "lacking_scopes_test@example.com",
       "accessToken": "ya29.valid_test_access_token_12345",
       "refreshToken": "1//valid_refresh_token",
-      "expiresAt": "2026-12-09T20:47:23.259Z",
+      "expiresAt": "2026-12-12T20:06:07.551Z",
       "status": "CONNECTED",
       "scopes": [
         "https://www.googleapis.com/auth/calendar.readonly"
@@ -1273,7 +1354,7 @@
       "email": "empty_scopes_test@example.com",
       "accessToken": "ya29.valid_test_access_token_12345",
       "refreshToken": "1//valid_refresh_token",
-      "expiresAt": "2026-12-09T20:47:23.259Z",
+      "expiresAt": "2026-12-12T20:06:07.551Z",
       "status": "CONNECTED",
       "scopes": []
     },
@@ -1284,7 +1365,7 @@
       "email": "string_scopes_test@example.com",
       "accessToken": "ya29.valid_test_access_token_12345",
       "refreshToken": "1//valid_refresh_token",
-      "expiresAt": "2026-12-09T20:47:23.259Z",
+      "expiresAt": "2026-12-12T20:06:07.551Z",
       "status": "CONNECTED",
       "scopes": "https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email"
     },
@@ -2147,6 +2228,66 @@
       "accessToken": "mock_token_b",
       "status": "CONNECTED",
       "connectedAt": "2026-12-09T19:47:20.857Z"
+    },
+    {
+      "id": "gm_acc_a_1797102110588",
+      "userId": "usr_client_a_1797102110588",
+      "organizationId": "org_client_a_1797102110588",
+      "email": "arjun.sales@apexgrowth.com",
+      "fullName": "Arjun Verma",
+      "accessToken": "mock_token_a",
+      "status": "CONNECTED",
+      "connectedAt": "2026-12-12T19:01:50.863Z"
+    },
+    {
+      "id": "gm_acc_b_1797102110588",
+      "userId": "usr_client_b_1797102110588",
+      "organizationId": "org_client_b_1797102110588",
+      "email": "kavita.outreach@zenithlogistics.in",
+      "fullName": "Kavita Patel",
+      "accessToken": "mock_token_b",
+      "status": "CONNECTED",
+      "connectedAt": "2026-12-12T19:01:50.883Z"
+    },
+    {
+      "id": "gm_acc_a_1797102135875",
+      "userId": "usr_client_a_1797102135875",
+      "organizationId": "org_client_a_1797102135875",
+      "email": "arjun.sales@apexgrowth.com",
+      "fullName": "Arjun Verma",
+      "accessToken": "mock_token_a",
+      "status": "CONNECTED",
+      "connectedAt": "2026-12-12T19:02:16.171Z"
+    },
+    {
+      "id": "gm_acc_b_1797102135875",
+      "userId": "usr_client_b_1797102135875",
+      "organizationId": "org_client_b_1797102135875",
+      "email": "kavita.outreach@zenithlogistics.in",
+      "fullName": "Kavita Patel",
+      "accessToken": "mock_token_b",
+      "status": "CONNECTED",
+      "connectedAt": "2026-12-12T19:02:16.193Z"
+    },
+    {
+      "id": "gm_acc_a_1797102365825",
+      "userId": "usr_client_a_1797102365825",
+      "organizationId": "org_client_a_1797102365825",
+      "email": "arjun.sales@apexgrowth.com",
+      "fullName": "Arjun Verma",
+      "accessToken": "mock_token_a",
+      "status": "CONNECTED",
+      "connectedAt": "2026-12-12T19:06:06.100Z"
+    },
+    {
+      "id": "gm_acc_b_1797102365825",
+      "userId": "usr_client_b_1797102365825",
+      "organizationId": "org_client_b_1797102365825",
+      "email": "kavita.outreach@zenithlogistics.in",
+      "fullName": "Kavita Patel",
+      "accessToken": "mock_token_b",
+      "status": "CONNECTED",
+      "connectedAt": "2026-12-12T19:06:06.124Z"
     }
   ]
 }

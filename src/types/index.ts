@@ -237,6 +237,13 @@ export interface Lead {
   company: string;
   title?: string;
   industry?: string;
+  website?: string;
+  companyWebsite?: string;
+  city?: string;
+  country?: string;
+  location?: string;
+  companySize?: string;
+  employeeCount?: string | number;
   organizationId?: string;
   organization_id?: string;
   userId?: string;
@@ -281,7 +288,19 @@ export interface SequenceStep {
   delayDays: number;
 }
 
-export type CampaignStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'ARCHIVED' | 'COMPLETED' | 'STOPPED';
+export type CampaignStatus = 
+  | 'DRAFT' 
+  | 'SCHEDULED' 
+  | 'PROCESSING' 
+  | 'ACTIVE' 
+  | 'PARTIALLY_SENT' 
+  | 'SENT' 
+  | 'COMPLETED' 
+  | 'PAUSED' 
+  | 'FAILED' 
+  | 'CANCELLED' 
+  | 'ARCHIVED' 
+  | 'STOPPED';
 
 export interface Campaign {
   id: string;

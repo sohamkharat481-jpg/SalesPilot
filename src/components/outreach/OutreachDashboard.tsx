@@ -4,6 +4,7 @@ import {
   CheckCircle, Clock, AlertCircle, Calendar, ArrowUpRight, BarChart3, Users, Percent, ShieldCheck, Trash2, X, ChevronRight, Eye, Sparkles
 } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, BarChart, Bar, Legend, Cell } from 'recharts';
+import { formatUtcToLocal } from '../../lib/outreachScheduling';
 
 interface OutreachDashboardProps {
   campaigns: any[];
@@ -392,14 +393,41 @@ export function OutreachDashboard({ campaigns, onToggleStatus, onSelectCampaign,
 
                       {/* Status */}
                       <td className="p-3 text-center">
-                        <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-mono font-bold ${
-                          c.status === 'ACTIVE' || c.status === 'RUNNING'
-                            ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200/50' 
-                            : 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200/50'
-                        }`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${c.status === 'ACTIVE' || c.status === 'RUNNING' ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'}`} />
-                          {c.status}
-                        </span>
+                        <div>
+                          <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-mono font-bold ${
+                            c.status === 'SCHEDULED'
+                              ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-200/50'
+                              : c.status === 'ACTIVE' || c.status === 'RUNNING' || c.status === 'PROCESSING'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200/50'
+                              : c.status === 'SENT' || c.status === 'COMPLETED'
+                              ? 'bg-teal-50 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400 border border-teal-200/50'
+                              : c.status === 'PARTIALLY_SENT'
+                              ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/50'
+                              : c.status === 'FAILED'
+                              ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200/50'
+                              : c.status === 'CANCELLED' || c.status === 'STOPPED'
+                              ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200/50'
+                              : 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200/50'
+                          }`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${
+                              c.status === 'ACTIVE' || c.status === 'PROCESSING' || c.status === 'RUNNING' 
+                                ? 'bg-emerald-500 animate-pulse' 
+                                : c.status === 'SCHEDULED' 
+                                ? 'bg-blue-500' 
+                                : c.status === 'FAILED' 
+                                ? 'bg-rose-500' 
+                                : c.status === 'SENT' || c.status === 'COMPLETED'
+                                ? 'bg-teal-500'
+                                : 'bg-amber-400'
+                            }`} />
+                            {c.status}
+                          </span>
+                          {c.status === 'SCHEDULED' && c.scheduledAt && (
+                            <span className="block text-[8px] font-mono text-blue-600 dark:text-blue-400 mt-0.5">
+                              {formatUtcToLocal(c.scheduledAt, c.timezone || 'Asia/Kolkata', { dateStyle: 'short', timeStyle: 'short' })}
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       {/* Actions */}

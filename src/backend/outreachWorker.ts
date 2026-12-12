@@ -7,7 +7,8 @@ import {
   OutreachReply, 
   OutreachEvent, 
   ReplyClassification,
-  QueueItemStatus 
+  QueueItemStatus,
+  CampaignStatus
 } from '../types/outreach';
 import { Lead } from '../types';
 import {
@@ -15,6 +16,10 @@ import {
   hasUsableLeadEmail,
   resolveLeadEmailStatus,
 } from '../lib/leadEmailFilter';
+import { 
+  renderPersonalizedCopy, 
+  hasUnresolvedRequiredPlaceholders 
+} from '../lib/outreachPersonalization';
 
 export interface OutreachWorkerContext {
   getCampaignById: (campaignId: string, orgId: string) => Promise<OutreachCampaign | null>;
@@ -32,6 +37,8 @@ export interface OutreachWorkerContext {
   sendOwnerNotificationEmail: (ownerEmail: string, subject: string, htmlBody: string) => Promise<boolean>;
   saveInAppNotification: (orgId: string, title: string, message: string, meta?: any) => Promise<void>;
   updateLeadStatus?: (leadId: string, status: string, orgId: string) => Promise<boolean>;
+  updateCampaignStatus?: (campaignId: string, status: CampaignStatus, orgId: string, executionError?: string) => Promise<boolean>;
+  getQueueItemsForCampaign?: (campaignId: string, orgId: string) => Promise<OutreachQueueItem[]>;
 }
 
 export class OutreachWorker {
@@ -53,19 +60,66 @@ export class OutreachWorker {
    * Safely substitute personalization variables in outreach template
    */
   public substituteVariables(template: string, lead: Lead): string {
-    if (!template) return '';
-    const firstName = lead.firstName || (lead.name ? lead.name.split(' ')[0] : '');
-    const lastName = lead.lastName || (lead.name && lead.name.includes(' ') ? lead.name.split(' ').slice(1).join(' ') : '');
-    const company = lead.company || lead.companyName || '';
-    const jobTitle = lead.title || (lead as any).jobTitle || '';
-    const industry = lead.industry || '';
+    return renderPersonalizedCopy(template, lead).text;
+  }
 
-    return template
-      .replace(/\{\{\s*first_name\s*\}\}/gi, firstName)
-      .replace(/\{\{\s*last_name\s*\}\}/gi, lastName)
-      .replace(/\{\{\s*company\s*\}\}/gi, company)
-      .replace(/\{\{\s*job_title\s*\}\}/gi, jobTitle)
-      .replace(/\{\{\s*industry\s*\}\}/gi, industry);
+  /**
+   * Reconciles authoritative campaign lifecycle status based on queue items
+   */
+  public async reconcileCampaignLifecycleStatus(campaignId: string, orgId: string): Promise<CampaignStatus | null> {
+    if (!this.context.getQueueItemsForCampaign || !this.context.updateCampaignStatus) {
+      return null;
+    }
+
+    try {
+      const campaign = await this.context.getCampaignById(campaignId, orgId);
+      if (!campaign) return null;
+
+      // Do not alter manual user pauses or cancelled status unless resumed
+      if (campaign.status === 'PAUSED' || campaign.status === 'CANCELLED') {
+        return campaign.status;
+      }
+
+      const items = await this.context.getQueueItemsForCampaign(campaignId, orgId);
+      if (!items || items.length === 0) return campaign.status;
+
+      const queuedCount = items.filter(i => i.status === 'QUEUED').length;
+      const processingCount = items.filter(i => i.status === 'PROCESSING').length;
+      const waitingCount = items.filter(i => i.status === 'WAITING').length;
+      const sentCount = items.filter(i => i.status === 'SENT').length;
+      const failedCount = items.filter(i => i.status === 'FAILED').length;
+      const cancelledCount = items.filter(i => i.status === 'CANCELLED').length;
+
+      let newStatus: CampaignStatus = campaign.status;
+
+      if (queuedCount > 0 || processingCount > 0) {
+        newStatus = 'PROCESSING';
+      } else if (waitingCount > 0) {
+        newStatus = sentCount > 0 ? 'ACTIVE' : 'SCHEDULED';
+      } else {
+        // No items queued, processing, or waiting
+        if (sentCount > 0 && failedCount === 0) {
+          newStatus = 'SENT';
+        } else if (sentCount > 0 && (failedCount > 0 || cancelledCount > 0)) {
+          newStatus = 'PARTIALLY_SENT';
+        } else if (sentCount === 0 && failedCount > 0) {
+          newStatus = 'FAILED';
+        } else if (sentCount === 0 && cancelledCount > 0) {
+          newStatus = 'CANCELLED';
+        } else {
+          newStatus = 'COMPLETED';
+        }
+      }
+
+      if (newStatus !== campaign.status) {
+        await this.context.updateCampaignStatus(campaignId, newStatus, orgId);
+      }
+
+      return newStatus;
+    } catch (err) {
+      console.warn(`[OUTREACH WORKER RECONCILE ERROR] Campaign ${campaignId}:`, err);
+      return null;
+    }
   }
 
   /**
@@ -76,6 +130,8 @@ export class OutreachWorker {
     let sent = 0;
     let failed = 0;
     let cancelled = 0;
+    const affectedCampaigns = new Set<string>();
+    const orgByCampaign = new Map<string, string>();
 
     try {
       const pendingItems = await this.context.getQueueItemsToProcess(batchLimit);
@@ -89,13 +145,44 @@ export class OutreachWorker {
         if (!claimed) continue;
 
         processed++;
+        affectedCampaigns.add(claimed.campaignId);
+        orgByCampaign.set(claimed.campaignId, claimed.organizationId);
 
         // 2. Verify campaign status
         const campaign = await this.context.getCampaignById(claimed.campaignId, claimed.organizationId);
-        if (!campaign || campaign.status !== 'ACTIVE') {
-          await this.context.updateQueueItem(claimed.id, { status: 'CANCELLED', error: 'Campaign is not active' }, claimed.organizationId);
+        if (!campaign) {
+          await this.context.updateQueueItem(claimed.id, { status: 'CANCELLED', error: 'Campaign not found' }, claimed.organizationId);
           cancelled++;
           continue;
+        }
+
+        // Handle paused or cancelled campaigns
+        if (campaign.status === 'PAUSED') {
+          // Keep item waiting, unclaim lock
+          await this.context.updateQueueItem(claimed.id, { status: 'WAITING', lockedAt: undefined }, claimed.organizationId);
+          continue;
+        }
+
+        if (campaign.status === 'CANCELLED' || campaign.status === 'STOPPED') {
+          await this.context.updateQueueItem(claimed.id, { status: 'CANCELLED', error: `Campaign is ${campaign.status}` }, claimed.organizationId);
+          cancelled++;
+          continue;
+        }
+
+        // If campaign is SCHEDULED and its scheduled time has arrived, activate/mark PROCESSING
+        if (campaign.status === 'SCHEDULED') {
+          const campSchedTime = campaign.scheduledAt ? new Date(campaign.scheduledAt).getTime() : 0;
+          const itemSchedTime = new Date(claimed.scheduledAt).getTime();
+          const targetTime = campSchedTime || itemSchedTime;
+          if (targetTime > Date.now()) {
+            // Not yet time, unlock and keep in queue
+            await this.context.updateQueueItem(claimed.id, { status: 'WAITING', lockedAt: undefined }, claimed.organizationId);
+            continue;
+          }
+          // Scheduled time has arrived! Transition campaign to PROCESSING
+          if (this.context.updateCampaignStatus) {
+            await this.context.updateCampaignStatus(campaign.id, 'PROCESSING', claimed.organizationId);
+          }
         }
 
         // 3. Verify lead eligibility & tenant isolation
@@ -163,19 +250,61 @@ export class OutreachWorker {
         // 4. Retrieve connected Gmail account for sender strictly scoped to user + org
         const senderUserId = claimed.userId || campaign.userId || (campaign as any).createdById;
         const gmailAcc = await this.context.getGmailAccount(claimed.organizationId, senderUserId);
-        if (!gmailAcc || !gmailAcc.email) {
+        
+        // Check if Gmail account is missing or expired
+        const isAuthExpired = !gmailAcc || !gmailAcc.email || gmailAcc.status === 'REAUTH_REQUIRED' || gmailAcc.reauthRequired;
+        if (isAuthExpired) {
+          const authErrorMsg = (!gmailAcc || !gmailAcc.email)
+            ? 'Connect your Gmail account before sending outreach.'
+            : 'Gmail authorization expired or re-authentication required. Reconnect your Gmail account in Integrations.';
+
           await this.context.updateQueueItem(claimed.id, { 
             status: 'FAILED', 
-            error: 'Connect your Gmail account before sending outreach.',
+            error: authErrorMsg,
             attempts: (claimed.attempts || 0) + 1
           }, claimed.organizationId);
+
+          if (this.context.updateCampaignStatus) {
+            await this.context.updateCampaignStatus(claimed.campaignId, 'FAILED', claimed.organizationId, authErrorMsg);
+          }
+
           failed++;
           continue;
         }
 
-        // 5. Render Subject & Body templates safely
-        const renderedSubject = this.substituteVariables(claimed.subject, lead);
-        const renderedBody = this.substituteVariables(claimed.body, lead);
+        // 5. Render Subject & Body templates with comprehensive personalization engine
+        const subjectRender = renderPersonalizedCopy(claimed.subject, lead);
+        const bodyRender = renderPersonalizedCopy(claimed.body, lead);
+
+        // Enforce zero unparsed template tags rule
+        if (!subjectRender.isValid || !bodyRender.isValid || 
+            hasUnresolvedRequiredPlaceholders(subjectRender.text) || 
+            hasUnresolvedRequiredPlaceholders(bodyRender.text)) {
+          const unresolvedTags = [...subjectRender.unresolvedPlaceholders, ...bodyRender.unresolvedPlaceholders];
+          const unparsedMsg = `Outreach blocked: email copy contains unresolved placeholders (${unresolvedTags.join(', ')}). Template delivery halted to prevent sending raw variable tags.`;
+
+          await this.context.updateQueueItem(claimed.id, {
+            status: 'FAILED',
+            error: unparsedMsg,
+            attempts: (claimed.attempts || 0) + 1
+          }, claimed.organizationId);
+
+          await this.context.logEvent({
+            id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+            organizationId: claimed.organizationId,
+            campaignId: claimed.campaignId,
+            leadId: claimed.leadId,
+            eventType: 'email_failed',
+            details: { error: unparsedMsg, stepNumber: claimed.stepNumber },
+            createdAt: new Date().toISOString()
+          });
+
+          failed++;
+          continue;
+        }
+
+        const renderedSubject = subjectRender.text;
+        const renderedBody = bodyRender.text;
 
         // 6. Execute Gmail Send
         try {
@@ -278,12 +407,28 @@ export class OutreachWorker {
         } catch (sendErr: any) {
           console.error(`[OUTREACH WORKER SEND ERROR] Item ${claimed.id}:`, sendErr);
           const errMsg = sendErr.message || String(sendErr);
+          const currentAttempts = (claimed.attempts || 0) + 1;
+          const isTransient = /timeout|503|429|rate\s*limit|network|econnreset/i.test(errMsg);
 
-          await this.context.updateQueueItem(claimed.id, {
-            status: 'FAILED',
-            error: errMsg,
-            attempts: (claimed.attempts || 0) + 1
-          }, claimed.organizationId);
+          if (isTransient && currentAttempts < 3) {
+            // Transient error: retry with exponential backoff
+            const backoffMs = Math.pow(2, currentAttempts) * 60000;
+            const retryScheduledAt = new Date(Date.now() + backoffMs).toISOString();
+            await this.context.updateQueueItem(claimed.id, {
+              status: 'QUEUED',
+              error: `Transient error (attempt ${currentAttempts}): ${errMsg}. Retrying in ${backoffMs / 1000}s.`,
+              attempts: currentAttempts,
+              scheduledAt: retryScheduledAt,
+              lockedAt: undefined
+            }, claimed.organizationId);
+          } else {
+            // Non-transient or exhausted attempts
+            await this.context.updateQueueItem(claimed.id, {
+              status: 'FAILED',
+              error: errMsg,
+              attempts: currentAttempts
+            }, claimed.organizationId);
+          }
 
           await this.context.logEvent({
             id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
@@ -291,13 +436,22 @@ export class OutreachWorker {
             campaignId: claimed.campaignId,
             leadId: claimed.leadId,
             eventType: 'email_failed',
-            details: { error: errMsg, stepNumber: claimed.stepNumber },
+            details: { error: errMsg, stepNumber: claimed.stepNumber, attempts: currentAttempts },
             createdAt: new Date().toISOString()
           });
 
           failed++;
         }
       }
+
+      // Reconcile status for all affected campaigns
+      for (const cid of affectedCampaigns) {
+        const orgId = orgByCampaign.get(cid);
+        if (orgId) {
+          await this.reconcileCampaignLifecycleStatus(cid, orgId);
+        }
+      }
+
 
     } catch (err) {
       console.error('[OUTREACH WORKER QUEUE PROCESSOR ERROR]', err);
