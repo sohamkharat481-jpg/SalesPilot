@@ -280,12 +280,53 @@ export function renderPersonalizedCopy(
 }
 
 /**
- * Checks whether text contains unresolved placeholders
+ * Supported token patterns for validation
+ */
+const SUPPORTED_TOKEN_PATTERNS = [
+  /\{\{\s*first_?name\s*\}\}/gi,
+  /\{\{\s*fname\s*\}\}/gi,
+  /\{\{\s*first\s*\}\}/gi,
+  /\{\{\s*last_?name\s*\}\}/gi,
+  /\{\{\s*lname\s*\}\}/gi,
+  /\{\{\s*last\s*\}\}/gi,
+  /\{\{\s*full_?name\s*\}\}/gi,
+  /\{\{\s*name\s*\}\}/gi,
+  /\{\{\s*company(?:_name)?\s*\}\}/gi,
+  /\{\{\s*organization\s*\}\}/gi,
+  /\{\{\s*(?:job_?)?title\s*\}\}/gi,
+  /\{\{\s*role\s*\}\}/gi,
+  /\{\{\s*industry\s*\}\}/gi,
+  /\{\{\s*sector\s*\}\}/gi,
+  /\{\{\s*(?:company_?)?website\s*\}\}/gi,
+  /\{\{\s*url\s*\}\}/gi,
+  /\{\{\s*location\s*\}\}/gi,
+  /\{\{\s*city\s*\}\}/gi,
+  /\{\{\s*country\s*\}\}/gi,
+  /\{\{\s*(?:Company\s*[\/\-_|]\s*Industry|company\s*[\/\-_|]\s*industry|CompanyOrIndustry)\s*\}\}/gi,
+  /\{\{\s*(?:Industry\s*[\/\-_|]\s*Company|industry\s*[\/\-_|]\s*company)\s*\}\}/gi
+];
+
+/**
+ * Checks whether text contains unresolved or unsupported placeholders
  */
 export function hasUnresolvedRequiredPlaceholders(text: string): boolean {
   if (!text) return false;
-  // Double-brace placeholders like {{Variable}}
-  const doubleBrace = /\{\{\s*[^}]+\s*\}\}/.test(text);
-  if (doubleBrace) return true;
+  const matches = text.match(/\{\{\s*[^}]+\s*\}\}/g);
+  if (!matches || matches.length === 0) return false;
+
+  for (const match of matches) {
+    let isSupported = false;
+    for (const pattern of SUPPORTED_TOKEN_PATTERNS) {
+      pattern.lastIndex = 0;
+      if (pattern.test(match)) {
+        isSupported = true;
+        break;
+      }
+    }
+    if (!isSupported) {
+      return true; // Found an unsupported / unresolved placeholder
+    }
+  }
   return false;
 }
+
