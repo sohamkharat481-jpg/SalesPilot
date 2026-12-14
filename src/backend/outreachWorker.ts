@@ -20,6 +20,7 @@ import {
   renderPersonalizedCopy, 
   hasUnresolvedRequiredPlaceholders 
 } from '../lib/outreachPersonalization';
+import { evaluateRecipientMatch } from '../lib/recipientValidation';
 
 export interface OutreachWorkerContext {
   getCampaignById: (campaignId: string, orgId: string) => Promise<OutreachCampaign | null>;
@@ -243,6 +244,36 @@ export class OutreachWorker {
             error: `Lead email is missing, invalid, or unavailable (email: "${lead.email || 'None'}", status: "${lead.emailStatus || resolvedEmailStatus || 'NONE'}")`,
             attempts: (claimed.attempts || 0) + 1
           }, claimed.organizationId);
+          failed++;
+          continue;
+        }
+
+        // 3.6. Enforce strict recipient domain & business match validation (Block aggregator platforms & mismatched businesses)
+        const recipientMatch = evaluateRecipientMatch(lead, claimed.recipientEmail);
+        if (!recipientMatch.isSafeToDispatch) {
+          const matchErrorMsg = `Outreach blocked: ${recipientMatch.reason} (Status: ${recipientMatch.matchStatus})`;
+          await this.context.updateQueueItem(claimed.id, {
+            status: 'FAILED',
+            error: matchErrorMsg,
+            attempts: (claimed.attempts || 0) + 1
+          }, claimed.organizationId);
+
+          await this.context.logEvent({
+            id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+            organizationId: claimed.organizationId,
+            campaignId: claimed.campaignId,
+            leadId: claimed.leadId,
+            eventType: 'email_failed',
+            details: {
+              error: matchErrorMsg,
+              matchStatus: recipientMatch.matchStatus,
+              businessName: recipientMatch.businessName,
+              recipientEmail: claimed.recipientEmail,
+              domain: recipientMatch.domain
+            },
+            createdAt: new Date().toISOString()
+          });
+
           failed++;
           continue;
         }

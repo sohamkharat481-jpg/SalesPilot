@@ -32,6 +32,7 @@ import { runEmailDiscoveryPipelineTests } from './emailDiscoveryPipeline.test';
 import { runGoogleMapsM2mAccessTests } from './googleMapsM2mAccess.test';
 import { runEmailAvailabilityFilterTests } from './emailAvailabilityFilter.test';
 import { runOutreachSchedulingUpgradeTestSuite } from './outreachSchedulingUpgrade.test';
+import { runRecipientValidationIncidentTestSuite } from './recipientValidationIncident.test';
 
 async function runAllTests() {
   console.log('==================================================');
@@ -368,6 +369,16 @@ async function runAllTests() {
     totalFailed += res.failed;
   } catch (err) {
     console.error('Outreach Scheduling Upgrade suite crashed:', err);
+    totalFailed++;
+  }
+
+  // 33. Recipient Validation & Incident Regression Suite
+  try {
+    const res = await runRecipientValidationIncidentTestSuite();
+    totalPassed += res.passed;
+    totalFailed += res.failed;
+  } catch (err) {
+    console.error('Recipient Validation Incident suite crashed:', err);
     totalFailed++;
   }
 

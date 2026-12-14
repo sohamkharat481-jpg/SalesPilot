@@ -53,6 +53,12 @@ import {
 import { formatUtcToLocal } from './src/lib/outreachScheduling';
 import { filterLeadsByTargeting } from './src/lib/outreachTargeting';
 import { 
+  evaluateRecipientBatch, 
+  evaluateRecipientMatch, 
+  isAggregatorOrDirectoryDomain,
+  RecipientMatchEvaluation 
+} from './src/lib/recipientValidation';
+import { 
   executeAiCompletion, 
   getPromptTemplates, 
   addPromptTemplate,
@@ -3713,6 +3719,60 @@ async function startServer() {
       );
     }
   });
+
+  // Emergency safety audit helper for Phase 1: halts restaurant pitches and pending aggregator dispatches
+  const pauseAffectedRestaurantCampaigns = (): {
+    pausedCampaigns: Array<{ id: string; name: string; orgId: string }>;
+    pausedQueueItemsCount: number;
+  } => {
+    const pausedCampaigns: Array<{ id: string; name: string; orgId: string }> = [];
+    let pausedQueueItemsCount = 0;
+
+    try {
+      const allCamps = ((localDb.db as any).outreachCampaigns || []) as OutreachCampaign[];
+      const allQueue = ((localDb.db as any).outreachQueue || []) as OutreachQueueItem[];
+      const allLeads = ((localDb.db as any).leads || []) as Lead[];
+      const restaurantKeywords = /restaurant|dining|food|cafe|bistro|eatery|hospitality|guwahati|olive\s*garden/i;
+
+      for (const camp of allCamps) {
+        if (/growcurve|saas|enterprise outbound|apex strategic/i.test(camp.name || '')) {
+          continue; // Preserve GrowCurve and other B2B SaaS schedules
+        }
+
+        const targetLeads = allLeads.filter(l => (camp.targetLeadIds || []).includes(l.id));
+        const hasAggregatorLead = targetLeads.some(l => isAggregatorOrDirectoryDomain(l.email) || isAggregatorOrDirectoryDomain(l.website || l.enrichment?.website || ''));
+        const isRestaurant = restaurantKeywords.test(camp.name || '') || (camp.targetIndustries || []).some(ind => restaurantKeywords.test(ind)) || hasAggregatorLead;
+
+        if (isRestaurant && camp.status !== 'PAUSED' && camp.status !== 'CANCELLED' && camp.status !== 'COMPLETED') {
+          camp.status = 'PAUSED';
+          camp.updatedAt = new Date().toISOString();
+          camp.executionError = 'Safety pause: Restaurant recipient-matching audit. Dispatches halted.';
+          pausedCampaigns.push({ id: camp.id, name: camp.name, orgId: camp.organizationId });
+
+          for (const q of allQueue) {
+            if (q.campaignId === camp.id && (q.status === 'WAITING' || q.status === 'QUEUED' || q.status === 'PROCESSING')) {
+              q.status = 'FAILED';
+              q.error = 'Dispatch halted by safety hold: Restaurant recipient-matching audit. Email belongs to aggregator or unverified business.';
+              q.updatedAt = new Date().toISOString();
+              pausedQueueItemsCount++;
+            }
+          }
+        }
+      }
+
+      if (pausedCampaigns.length > 0 || pausedQueueItemsCount > 0) {
+        localDb.save();
+        console.log(`[SAFETY AUDIT] Paused ${pausedCampaigns.length} restaurant campaign(s) and halted ${pausedQueueItemsCount} pending queue item(s).`);
+      }
+    } catch (err) {
+      console.error('[SAFETY AUDIT ERROR]', err);
+    }
+
+    return { pausedCampaigns, pausedQueueItemsCount };
+  };
+
+  // Run immediate safety audit on boot
+  pauseAffectedRestaurantCampaigns();
 
   // Authoritative scheduled outreach sweeper: checks scheduled campaigns and triggers queue delivery
   const sweepAndProcessScheduledOutreach = async () => {
@@ -10183,6 +10243,19 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
       return res.status(400).json({ error: 'None of the selected leads have an available, active email address for outreach.' });
     }
 
+    // Strict Recipient Match & Aggregator Guard: Block leads associated with aggregator/directory platforms
+    const targetLeadObjects = activeTenantLeads.filter(l => validLeadIds.includes(l.id));
+    const recipientEval = evaluateRecipientBatch(targetLeadObjects);
+    if (recipientEval.hasFatalMismatches) {
+      const summaryList = recipientEval.fatalMismatchLeads
+        .map(f => `"${f.businessName}" -> ${f.email} (${f.reason})`)
+        .join('; ');
+      return res.status(400).json({ 
+        error: `Outreach campaign creation blocked: ${recipientEval.fatalMismatchLeads.length} selected lead(s) have emails associated with directory or aggregator platforms. Pitches must never be sent to platform support desks. (${summaryList})`,
+        fatalMismatches: recipientEval.fatalMismatchLeads
+      });
+    }
+
     // Compute authoritative UTC scheduled timestamp
     let effectiveScheduledAt: string | undefined = undefined;
     if (scheduledAt) {
@@ -10404,11 +10477,15 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
       if (['UNSUBSCRIBED', 'SUPPRESSED', 'BOUNCED', 'NOT_INTERESTED', 'CONVERTED'].includes(statusUpper)) {
         return false;
       }
+      const matchEval = evaluateRecipientMatch(l);
+      if (!matchEval.isSafeToDispatch) {
+        return false;
+      }
       return true;
     });
 
     if (eligibleLeads.length === 0) {
-      return res.status(400).json({ error: 'No eligible leads with valid email addresses found for this campaign.' });
+      return res.status(400).json({ error: 'No eligible leads with verified business recipient addresses found for this campaign (aggregator and mismatched addresses excluded).' });
     }
 
     // Scheduling evaluation
@@ -10835,6 +10912,83 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
       console.error('[OUTREACH ACTIVITY API ERROR]', err);
       res.status(500).json({ error: 'Failed to fetch outreach activity.' });
     }
+  });
+
+  // --- Phase 1 Safety Hold & Recipient Match Endpoints ---
+  app.post('/api/v1/outreach/recipient-preview', async (req, res) => {
+    const user = getAuthenticatedUser(req);
+    if (!user) return res.status(401).json({ error: 'Unauthorized.' });
+    const { orgId, error } = resolveVerifiedOrganizationId(req, user);
+    if (error || !orgId) return res.status(403).json({ error: error || 'Access denied.' });
+
+    const { leadIds } = req.body;
+    if (!Array.isArray(leadIds) || leadIds.length === 0) {
+      return res.status(400).json({ error: 'leadIds array is required.' });
+    }
+
+    const tenantLeads = await getAllLeadsAsync(orgId);
+    const targetLeads = tenantLeads.filter(l => leadIds.includes(l.id));
+    const batchResult = evaluateRecipientBatch(targetLeads);
+
+    res.json({
+      success: true,
+      batchResult
+    });
+  });
+
+  // Recipient Safety Audit Endpoint
+  app.get('/api/v1/outreach/safety/audit', async (req, res) => {
+    const user = getAuthenticatedUser(req);
+    if (!user) return res.status(401).json({ error: 'Unauthorized.' });
+    const { orgId, error } = resolveVerifiedOrganizationId(req, user);
+    if (error || !orgId) return res.status(403).json({ error: error || 'Access denied.' });
+
+    const camps = localDb.getOutreachCampaigns(orgId);
+    const queue = localDb.getOutreachQueue(orgId);
+    const leads = localDb.getLeads(orgId);
+    const restaurantKeywords = /restaurant|dining|food|cafe|bistro|eatery|hospitality|guwahati|olive\s*garden/i;
+
+    const restaurantCampaigns = camps.filter(c => {
+      if (/growcurve|saas|enterprise outbound|apex strategic/i.test(c.name || '')) return false;
+      const targetLeads = leads.filter(l => (c.targetLeadIds || []).includes(l.id));
+      const hasAggregatorLead = targetLeads.some(l => isAggregatorOrDirectoryDomain(l.email) || isAggregatorOrDirectoryDomain(l.website || l.enrichment?.website || ''));
+      return restaurantKeywords.test(c.name || '') || (c.targetIndustries || []).some(ind => restaurantKeywords.test(ind)) || hasAggregatorLead;
+    });
+
+    const growCurveCampaigns = camps.filter(c => {
+      return /growcurve|saas|enterprise outbound|apex strategic/i.test(c.name || '');
+    });
+
+    const pendingRestaurantQueue = queue.filter(q => {
+      const camp = camps.find(c => c.id === q.campaignId);
+      const isRestCamp = camp && restaurantCampaigns.some(rc => rc.id === camp.id);
+      const isAggEmail = isAggregatorOrDirectoryDomain(q.recipientEmail);
+      return (isRestCamp || isAggEmail) && (q.status === 'WAITING' || q.status === 'QUEUED' || q.status === 'PROCESSING');
+    });
+
+    res.json({
+      success: true,
+      safetyHoldActive: true,
+      restaurantCampaigns: restaurantCampaigns.map(c => ({ id: c.id, name: c.name, status: c.status })),
+      growCurveCampaigns: growCurveCampaigns.map(c => ({ id: c.id, name: c.name, status: c.status, scheduledAt: c.scheduledAt })),
+      pendingRestaurantDispatches: pendingRestaurantQueue.length,
+      auditTimestamp: new Date().toISOString()
+    });
+  });
+
+  // Emergency Safety Pause Endpoint
+  app.post('/api/v1/outreach/safety/pause-restaurant-campaigns', async (req, res) => {
+    const user = getAuthenticatedUser(req);
+    if (!user) return res.status(401).json({ error: 'Unauthorized.' });
+    const { orgId, error } = resolveVerifiedOrganizationId(req, user);
+    if (error || !orgId) return res.status(403).json({ error: error || 'Access denied.' });
+
+    const result = pauseAffectedRestaurantCampaigns();
+    res.json({
+      success: true,
+      message: `Safety pause executed. Paused ${result.pausedCampaigns.length} restaurant campaign(s) and halted ${result.pausedQueueItemsCount} pending dispatch(es). GrowCurve campaigns remain active.`,
+      ...result
+    });
   });
 
   // Get Outreach Replies & Classifications
@@ -23670,4 +23824,4 @@ Keep your reply professional, warm, results-oriented, and highly specific to the
   }
 }
 
-export const serverInitPromise = startServer();
+startServer();

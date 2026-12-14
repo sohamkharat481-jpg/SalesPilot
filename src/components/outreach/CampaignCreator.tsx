@@ -20,6 +20,12 @@ import {
   parseLocalDateTimeToUtc, 
   formatUtcToLocal 
 } from '../../lib/outreachScheduling';
+import { 
+  evaluateRecipientMatch, 
+  evaluateRecipientBatch, 
+  RecipientMatchStatus, 
+  RecipientMatchEvaluation 
+} from '../../lib/recipientValidation';
 import { Lead } from '../../types';
 
 interface CampaignCreatorProps {
@@ -276,6 +282,28 @@ export function CampaignCreator({ onSaveCampaign, onCancel }: CampaignCreatorPro
     }
   };
 
+  // Recipient Match & Domain Association Evaluation
+  const selectedLeadObjects = useMemo(() => {
+    return availableLeads.filter(l => selectedLeadIds.includes(l.id));
+  }, [availableLeads, selectedLeadIds]);
+
+  const recipientBatchResult = useMemo(() => {
+    return evaluateRecipientBatch(selectedLeadObjects);
+  }, [selectedLeadObjects]);
+
+  const targetedLeadsEvaluations = useMemo(() => {
+    const map = new Map<string, RecipientMatchEvaluation>();
+    for (const l of targetedLeads) {
+      map.set(l.id, evaluateRecipientMatch(l));
+    }
+    return map;
+  }, [targetedLeads]);
+
+  const handleExcludeMismatchedLeads = () => {
+    const fatalIds = new Set(recipientBatchResult.fatalMismatchLeads.map(f => f.leadId));
+    setSelectedLeadIds(selectedLeadIds.filter(id => !fatalIds.has(id)));
+  };
+
   // Step Management
   const handleAddStep = () => {
     const nextNum = steps.length + 1;
@@ -415,6 +443,15 @@ export function CampaignCreator({ onSaveCampaign, onCancel }: CampaignCreatorPro
         setError(`Sequence Step ${step.stepNumber} contains unresolved raw placeholders. Please resolve or remove before launching.`);
         return;
       }
+    }
+
+    // Validate recipients: strictly block aggregator platforms & mismatched addresses
+    if (recipientBatchResult.hasFatalMismatches) {
+      const summaryList = recipientBatchResult.fatalMismatchLeads
+        .map(f => `"${f.businessName}" (${f.email})`)
+        .join(', ');
+      setError(`Cannot launch campaign: ${recipientBatchResult.aggregatorMismatchCount} recipient(s) are associated with directory/aggregator platforms (${summaryList}). Sending pitches to platform support desks is strictly prohibited. Click "Exclude Blocked Leads" to proceed.`);
+      return;
     }
 
     setIsSubmitting(true);
@@ -855,14 +892,57 @@ export function CampaignCreator({ onSaveCampaign, onCancel }: CampaignCreatorPro
             </div>
           </div>
 
-          {/* Expandable Recipient Preview Drawer */}
+          {/* Expandable Recipient Confirmation Preview Table */}
           {recipientPreviewOpen && (
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+              {/* Aggregator / Fatal Mismatch Safety Warning Banner */}
+              {recipientBatchResult.hasFatalMismatches && (
+                <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 rounded-xl flex items-center justify-between text-xs text-rose-900 dark:text-rose-200 gap-3">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>
+                      <strong>Blocked Recipient Mismatch Detected:</strong> {recipientBatchResult.aggregatorMismatchCount} selected lead(s) have emails associated with directory or aggregator platforms (e.g., EazyDiner, Magicpin). Outbound pitches to platform support desks are strictly blocked.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleExcludeMismatchedLeads}
+                    className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-bold shrink-0 transition cursor-pointer"
+                  >
+                    Exclude Blocked Leads ({recipientBatchResult.aggregatorMismatchCount})
+                  </button>
+                </div>
+              )}
+
+              {/* Match Verification Metrics Summary */}
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                <span className="text-slate-500">Recipient Verification:</span>
+                <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 font-bold border border-emerald-200 dark:border-emerald-800/40">
+                  {recipientBatchResult.verifiedCount} Verified Corporate
+                </span>
+                {recipientBatchResult.genericSupportCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 font-bold border border-amber-200 dark:border-amber-800/40">
+                    {recipientBatchResult.genericSupportCount} Generic Support
+                  </span>
+                )}
+                {recipientBatchResult.uncertainCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-md bg-yellow-50 dark:bg-yellow-950/50 text-yellow-700 dark:text-yellow-400 font-bold border border-yellow-200 dark:border-yellow-800/40">
+                    {recipientBatchResult.uncertainCount} Uncertain Domain
+                  </span>
+                )}
+                {recipientBatchResult.aggregatorMismatchCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400 font-bold border border-rose-200 dark:border-rose-800/40 flex items-center gap-1">
+                    <AlertTriangle className="w-3 h-3" />
+                    {recipientBatchResult.aggregatorMismatchCount} Aggregator Blocked
+                  </span>
+                )}
+              </div>
+
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
                 <input
                   type="text"
-                  placeholder="Filter recipients by name, company, or email..."
+                  placeholder="Filter recipients by business name, email, or domain..."
                   value={recipientSearchQuery}
                   onChange={(e) => setRecipientSearchQuery(e.target.value)}
                   className="w-full pl-8 pr-3 py-1.5 bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-800 rounded-lg text-xs"
@@ -874,57 +954,111 @@ export function CampaignCreator({ onSaveCampaign, onCancel }: CampaignCreatorPro
                   No active database leads match this specific targeting configuration. Try broadening industries or clearing filters.
                 </div>
               ) : (
-                <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg bg-white dark:bg-slate-850">
-                  {targetedLeads
-                    .filter(l => {
-                      if (!recipientSearchQuery) return true;
-                      const q = recipientSearchQuery.toLowerCase();
-                      return (l.name || '').toLowerCase().includes(q) ||
-                             (l.company || '').toLowerCase().includes(q) ||
-                             (l.email || '').toLowerCase().includes(q);
-                    })
-                    .map(lead => {
-                      const isSelected = selectedLeadIds.includes(lead.id);
-                      return (
-                        <div
-                          key={lead.id}
-                          onClick={() => toggleSelectLead(lead.id)}
-                          className={`flex items-center justify-between p-2.5 text-xs cursor-pointer transition ${
-                            isSelected ? 'bg-blue-50/50 dark:bg-blue-950/20' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5">
-                            {isSelected ? (
-                              <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                            ) : (
-                              <Square className="w-4 h-4 text-slate-400 shrink-0" />
-                            )}
-                            <div>
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-bold text-slate-900 dark:text-slate-100">
-                                  {lead.name || `${lead.firstName || ''} ${lead.lastName || ''}`}
-                                </span>
-                                <span className="text-slate-500 text-[11px]">
-                                  • {lead.company || lead.companyName || 'N/A'}
-                                </span>
-                              </div>
-                              <p className="text-[10px] text-slate-400 font-mono">{lead.email}</p>
-                            </div>
-                          </div>
+                <div className="max-h-64 overflow-x-auto overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-lg bg-white dark:bg-slate-850">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-[10px] uppercase font-bold text-slate-500 tracking-wider">
+                        <th className="p-2.5 w-8">
+                          <input
+                            type="checkbox"
+                            checked={targetedLeads.length > 0 && selectedLeadIds.length === targetedLeads.length}
+                            onChange={toggleSelectAll}
+                            className="rounded text-blue-600 cursor-pointer"
+                          />
+                        </th>
+                        <th className="p-2.5">Business Name</th>
+                        <th className="p-2.5">Email</th>
+                        <th className="p-2.5">Website</th>
+                        <th className="p-2.5">Source</th>
+                        <th className="p-2.5">Match Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-[11px]">
+                      {targetedLeads
+                        .filter(l => {
+                          if (!recipientSearchQuery) return true;
+                          const q = recipientSearchQuery.toLowerCase();
+                          return (l.name || '').toLowerCase().includes(q) ||
+                                 (l.company || '').toLowerCase().includes(q) ||
+                                 (l.email || '').toLowerCase().includes(q);
+                        })
+                        .map(lead => {
+                          const isSelected = selectedLeadIds.includes(lead.id);
+                          const evalResult = targetedLeadsEvaluations.get(lead.id) || evaluateRecipientMatch(lead);
+                          const isAggregator = evalResult.matchStatus === 'AGGREGATOR_MISMATCH';
+                          const isBlocked = evalResult.matchStatus === 'MISMATCH_BLOCKED';
 
-                          <div className="flex items-center gap-2">
-                            {lead.industry && (
-                              <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] text-slate-600 dark:text-slate-400 font-mono">
-                                {lead.industry}
-                              </span>
-                            )}
-                            <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 text-[9px] font-mono font-bold">
-                              {lead.emailStatus || 'VERIFIED'}
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
+                          return (
+                            <tr
+                              key={lead.id}
+                              onClick={() => toggleSelectLead(lead.id)}
+                              className={`cursor-pointer transition ${
+                                (isAggregator || isBlocked) && isSelected
+                                  ? 'bg-rose-50/80 dark:bg-rose-950/40 hover:bg-rose-100/80'
+                                  : isSelected
+                                  ? 'bg-blue-50/40 dark:bg-blue-950/20 hover:bg-blue-50/60'
+                                  : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                              }`}
+                            >
+                              <td className="p-2.5" onClick={(e) => e.stopPropagation()}>
+                                <input
+                                  type="checkbox"
+                                  checked={isSelected}
+                                  onChange={() => toggleSelectLead(lead.id)}
+                                  className="rounded text-blue-600 cursor-pointer"
+                                />
+                              </td>
+                              <td className="p-2.5">
+                                <span className="font-bold text-slate-900 dark:text-slate-100 block">
+                                  {evalResult.businessName}
+                                </span>
+                                {lead.name && lead.name !== evalResult.businessName && (
+                                  <span className="text-[10px] text-slate-400 block font-normal">
+                                    Contact: {lead.name}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="p-2.5 font-mono text-slate-700 dark:text-slate-300">
+                                {lead.email}
+                              </td>
+                              <td className="p-2.5 text-slate-500 max-w-[150px] truncate">
+                                {lead.website || lead.enrichment?.website || '—'}
+                              </td>
+                              <td className="p-2.5 text-slate-500 font-mono text-[10px]">
+                                {evalResult.source}
+                              </td>
+                              <td className="p-2.5">
+                                {evalResult.matchStatus === 'VERIFIED_MATCH' && (
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 font-bold text-[10px] flex items-center gap-1 w-fit border border-emerald-200 dark:border-emerald-800/50">
+                                    <Check className="w-3 h-3 text-emerald-600" /> Verified Match
+                                  </span>
+                                )}
+                                {evalResult.matchStatus === 'AGGREGATOR_MISMATCH' && (
+                                  <span className="px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 font-bold text-[10px] flex items-center gap-1 w-fit border border-rose-300 dark:border-rose-800">
+                                    <AlertTriangle className="w-3 h-3 text-rose-600" /> Aggregator (BLOCKED)
+                                  </span>
+                                )}
+                                {evalResult.matchStatus === 'GENERIC_SUPPORT' && (
+                                  <span className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 font-bold text-[10px] flex items-center gap-1 w-fit border border-amber-200 dark:border-amber-800/50">
+                                    <AlertCircle className="w-3 h-3 text-amber-600" /> Generic Support
+                                  </span>
+                                )}
+                                {evalResult.matchStatus === 'UNCERTAIN_ASSOCIATION' && (
+                                  <span className="px-2 py-0.5 rounded-full bg-yellow-50 dark:bg-yellow-950/50 text-yellow-700 dark:text-yellow-400 font-bold text-[10px] flex items-center gap-1 w-fit border border-yellow-200 dark:border-yellow-800/50">
+                                    <AlertCircle className="w-3 h-3 text-yellow-600" /> Uncertain Domain
+                                  </span>
+                                )}
+                                {evalResult.matchStatus === 'MISMATCH_BLOCKED' && (
+                                  <span className="px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 font-bold text-[10px] flex items-center gap-1 w-fit border border-rose-300 dark:border-rose-800">
+                                    <AlertTriangle className="w-3 h-3 text-rose-600" /> Blocked Mismatch
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </div>
@@ -1242,14 +1376,20 @@ export function CampaignCreator({ onSaveCampaign, onCancel }: CampaignCreatorPro
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || hasUnresolvedPlaceholders || selectedLeadIds.length === 0}
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs rounded-lg shadow-sm transition cursor-pointer flex items-center gap-1.5"
+              disabled={isSubmitting || hasUnresolvedPlaceholders || selectedLeadIds.length === 0 || recipientBatchResult.hasFatalMismatches}
+              className={`px-5 py-2 font-bold text-xs rounded-lg shadow-sm transition cursor-pointer flex items-center gap-1.5 ${
+                recipientBatchResult.hasFatalMismatches
+                  ? 'bg-rose-700 text-white opacity-80 cursor-not-allowed'
+                  : 'bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white'
+              }`}
             >
               {isSubmitting ? (
                 <>
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                   {scheduleType === 'SCHEDULED' ? 'Scheduling Campaign...' : 'Launching Campaign...'}
                 </>
+              ) : recipientBatchResult.hasFatalMismatches ? (
+                `Blocked (${recipientBatchResult.aggregatorMismatchCount} Aggregator Lead${recipientBatchResult.aggregatorMismatchCount > 1 ? 's' : ''})`
               ) : (
                 scheduleType === 'SCHEDULED' ? 'Schedule Outreach Campaign' : 'Launch Outreach Campaign'
               )}

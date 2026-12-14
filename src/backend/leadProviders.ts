@@ -10,6 +10,7 @@ import {
   isEmailRelevantToBusiness,
 } from './emailDiscoveryService';
 import { isGeneratedLeadEmailEligible } from '../lib/leadEmailFilter';
+import { isAggregatorOrDirectoryDomain } from '../lib/recipientValidation';
 
 /**
  * Lead Generation Parameters passed from UI / Campaign Config
@@ -175,6 +176,11 @@ export async function validateWebsite(websiteUrl: string): Promise<{ isValid: bo
     lowerDomain.endsWith('.local')
   ) {
     return { isValid: false, reason: `Rejected placeholder/test domain: ${domain}` };
+  }
+
+  // Reject aggregator, booking, directory, and delivery platforms (not official business sites)
+  if (isAggregatorOrDirectoryDomain(lowerDomain)) {
+    return { isValid: false, reason: `Rejected aggregator/directory platform domain (${domain}) - not an official business website` };
   }
 
   const ssrfCheck = await isSafePublicUrl(cleanUrl, { skipDnsCheck: true });

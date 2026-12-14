@@ -221,7 +221,7 @@ export class ProviderDiagnosticsTracker {
 
 export const globalProviderDiagnostics = new ProviderDiagnosticsTracker();
 
-// Domains representing directories, maps, aggregators, or social profiles (NOT the company's own email domain)
+// Domains representing directories, maps, aggregators, booking portals, or social profiles (NOT the company's own email domain)
 const DIRECTORY_OR_SOCIAL_DOMAINS = new Set<string>([
   'google.com',
   'maps.google.com',
@@ -247,6 +247,36 @@ const DIRECTORY_OR_SOCIAL_DOMAINS = new Set<string>([
   'trustpilot.com',
   'wikipedia.org',
   'tripadvisor.com',
+  'tripadvisor.in',
+  'tripadvisor.co.uk',
+  'eazydiner.com',
+  'eazydiner.in',
+  'magicpin.in',
+  'magicpin.com',
+  'zomato.com',
+  'zomato.in',
+  'swiggy.com',
+  'swiggy.in',
+  'dineout.co.in',
+  'dineout.com',
+  'petpooja.com',
+  'dotpe.in',
+  'mydukaan.io',
+  'dukaan.com',
+  'opentable.com',
+  'opentable.co.uk',
+  'resy.com',
+  'doordash.com',
+  'ubereats.com',
+  'grubhub.com',
+  'deliveroo.co.uk',
+  'deliveroo.com',
+  'foodpanda.com',
+  'menulog.com.au',
+  'bark.com',
+  'thumbtack.com',
+  'angi.com',
+  'angieslist.com',
   'linktr.ee',
   'whatsapp.com',
   'wa.me',
@@ -921,7 +951,18 @@ export function isEmailRelevantToBusiness(
   const emailRoot = getRegistrableRoot(emailDomain);
   const officialRoot = officialDomain ? getRegistrableRoot(officialDomain) : '';
 
-  if (DIRECTORY_OR_SOCIAL_DOMAINS.has(emailRoot)) {
+  // Reject any aggregator or directory email domains
+  if (DIRECTORY_OR_SOCIAL_DOMAINS.has(emailRoot) || DIRECTORY_OR_SOCIAL_DOMAINS.has(emailDomain)) {
+    return false;
+  }
+  for (const dirDom of DIRECTORY_OR_SOCIAL_DOMAINS) {
+    if (emailDomain === dirDom || emailDomain.endsWith(`.${dirDom}`)) {
+      return false;
+    }
+  }
+
+  // Reject if the official site was an aggregator/directory page (prevent claiming platform emails)
+  if (officialRoot && DIRECTORY_OR_SOCIAL_DOMAINS.has(officialRoot)) {
     return false;
   }
 
