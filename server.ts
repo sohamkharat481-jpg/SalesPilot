@@ -9515,6 +9515,7 @@ Ensure the output is strictly valid JSON format.`;
 
   // POST Create Lead Generation Job
   app.post('/api/v1/leads/generate/jobs', async (req, res) => {
+    res.setHeader('Content-Type', 'application/json');
     try {
       const user = getAuthenticatedUser(req);
       if (!user) {
@@ -9562,7 +9563,8 @@ Ensure the output is strictly valid JSON format.`;
         return res.status(201).json({ success: true, job: newJob });
       }
     } catch (err: any) {
-      res.status(500).json({ success: false, error: err.message });
+      console.error('[LEAD JOBS] Create job error:', err);
+      return res.status(500).json({ success: false, error: err?.message || 'Lead generation job creation failed.', code: 'LEAD_GEN_FAILED' });
     }
   });
 

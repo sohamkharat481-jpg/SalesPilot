@@ -1187,9 +1187,37 @@ export function LeadsView({
           })
         });
 
-        const data = await response.json();
-        if (response.ok && data.job) {
-          const newJob: LeadGenJob = data.job;
+        const contentType = response.headers.get('content-type') || '';
+        let data: any = {};
+        if (contentType.includes('application/json')) {
+          data = await response.json();
+        } else {
+          const rawText = await response.text();
+          if (!response.ok) {
+            throw new Error(rawText || `Server error (${response.status})`);
+          }
+          try {
+            data = JSON.parse(rawText);
+          } catch {
+            throw new Error(rawText || 'Invalid server response format.');
+          }
+        }
+
+        if (response.ok && (data.job || data.success)) {
+          const newJob: LeadGenJob = data.job || {
+            jobId: data.jobId || `job_${Date.now()}`,
+            organizationId: workspaceId || '',
+            status: data.status || 'QUEUED',
+            progress: 0,
+            total: Number(campMaxLeads) || 5,
+            processed: 0,
+            created: 0,
+            skipped: 0,
+            errorMessage: null,
+            criteria: payload,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          };
           setActiveJob(newJob);
           setRecentJobs(prev => [newJob, ...prev.filter(j => j.jobId !== newJob.jobId)]);
           // Begin polling job status
@@ -3352,11 +3380,20 @@ export function LeadsView({
                     criteria: job.criteria
                   })
                 });
-                const data = await response.json();
-                if (response.ok && data.job) {
-                  setActiveJob(data.job);
-                  setRecentJobs(prev => [data.job, ...prev.filter(j => j.jobId !== data.job.jobId)]);
-                  pollJobStatus(data.job.jobId);
+                const contentType = response.headers.get('content-type') || '';
+                let data: any = {};
+                if (contentType.includes('application/json')) {
+                  data = await response.json();
+                } else {
+                  const rawText = await response.text();
+                  if (!response.ok) throw new Error(rawText || `Server error (${response.status})`);
+                  data = JSON.parse(rawText);
+                }
+                if (response.ok && (data.job || data.success)) {
+                  const retryJob = data.job || job;
+                  setActiveJob(retryJob);
+                  setRecentJobs(prev => [retryJob, ...prev.filter(j => j.jobId !== retryJob.jobId)]);
+                  pollJobStatus(retryJob.jobId);
                 }
               } catch (err) {
                 console.error('Retry failed:', err);
