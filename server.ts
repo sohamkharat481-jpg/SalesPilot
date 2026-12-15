@@ -9550,16 +9550,13 @@ Ensure the output is strictly valid JSON format.`;
 
       await addLeadGenJobAsync(newJob);
 
-      // Support immediate inline execution or asynchronous background trigger
+      // Support immediate inline execution or return QUEUED for durable /run endpoint dispatch
       const shouldRunImmediately = req.query?.run === 'true' || req.body?.runImmediately === true;
       if (shouldRunImmediately) {
         const processedJob = await leadGenWorker.processJob(newJob.jobId, orgId, jobCriteria);
         return res.status(201).json({ success: true, job: processedJob || newJob });
       } else {
-        // Trigger non-blocking worker execution (catches unhandled exceptions safely)
-        leadGenWorker.processJob(newJob.jobId, orgId, jobCriteria).catch(err => {
-          console.error(`[LEAD JOBS] Async execution error for job ${jobId}:`, err);
-        });
+        // Durably persisted as QUEUED; execution invoked reliably via /run endpoint or polling
         return res.status(201).json({ success: true, job: newJob });
       }
     } catch (err: any) {

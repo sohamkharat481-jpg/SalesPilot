@@ -1222,6 +1222,13 @@ export function LeadsView({
           setRecentJobs(prev => [newJob, ...prev.filter(j => j.jobId !== newJob.jobId)]);
           // Begin polling job status
           pollJobStatus(newJob.jobId);
+
+          // Trigger worker execution via durable /run endpoint for Vercel serverless execution
+          authenticatedFetch(`/api/v1/leads/generate/jobs/${encodeURIComponent(newJob.jobId)}/run`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ criteria: payload })
+          }).catch(err => console.warn('[ASYNC_LEAD_GEN] Run trigger notice:', err));
         } else {
           throw new Error(data.message || data.error || 'Failed to dispatch asynchronous lead generation job.');
         }
