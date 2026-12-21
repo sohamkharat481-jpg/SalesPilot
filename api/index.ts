@@ -41,6 +41,15 @@ export default async function handler(req: any, res: any) {
     req.url = req.headers['x-matched-path'];
   }
 
+  const isMalformedJsonError = (err: any): boolean => {
+    const msg = String(err?.message || '');
+    return (
+      err?.type === 'entity.parse.failed' ||
+      (err instanceof SyntaxError && ((err as any)?.status === 400 || (err as any)?.statusCode === 400 || 'body' in err)) ||
+      /invalid json|unexpected token|unexpected end of json/i.test(msg)
+    );
+  };
+
   return new Promise((resolve) => {
     res.on('finish', resolve);
     res.on('close', resolve);
@@ -50,7 +59,11 @@ export default async function handler(req: any, res: any) {
           if (err) {
             console.error('[SERVERLESS EXPRESS ERROR]', err);
             if (!res.headersSent) {
-              res.status(500).json({ success: false, error: err?.message || 'Server error', code: 'SERVER_ERROR' });
+              if (isMalformedJsonError(err)) {
+                res.status(400).json({ success: false, error: 'Malformed JSON request body.', code: 'INVALID_JSON' });
+              } else {
+                res.status(500).json({ success: false, error: err?.message || 'Server error', code: 'SERVER_ERROR' });
+              }
             }
           }
           resolve(undefined);
@@ -65,7 +78,11 @@ export default async function handler(req: any, res: any) {
     } catch (unhandledErr: any) {
       console.error('[SERVERLESS UNHANDLED ERROR]', unhandledErr);
       if (!res.headersSent) {
-        res.status(500).json({ success: false, error: unhandledErr?.message || 'Server execution failed', code: 'SERVER_ERROR' });
+        if (isMalformedJsonError(unhandledErr)) {
+          res.status(400).json({ success: false, error: 'Malformed JSON request body.', code: 'INVALID_JSON' });
+        } else {
+          res.status(500).json({ success: false, error: unhandledErr?.message || 'Server execution failed', code: 'SERVER_ERROR' });
+        }
       }
       resolve(undefined);
     }

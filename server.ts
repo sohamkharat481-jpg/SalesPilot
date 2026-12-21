@@ -1648,6 +1648,24 @@ async function startServer() {
   app.use(requestIdMiddleware);
   app.use(configureSecurityHeaders());
   app.use(express.json({ limit: '10mb' }));
+  app.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const msg = String(err?.message || '');
+    const isJsonSyntaxErr =
+      err?.type === 'entity.parse.failed' ||
+      (err instanceof SyntaxError && ((err as any)?.status === 400 || (err as any)?.statusCode === 400 || 'body' in err)) ||
+      /invalid json|unexpected token|unexpected end of json/i.test(msg);
+    if (isJsonSyntaxErr) {
+      if (!res.headersSent) {
+        return res.status(400).json({
+          success: false,
+          error: 'Malformed JSON request body.',
+          code: 'INVALID_JSON'
+        });
+      }
+      return;
+    }
+    return next(err);
+  });
   app.use(globalSanitizerMiddleware);
   app.use(apiTimeoutHandler(60000));
 
