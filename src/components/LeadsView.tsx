@@ -130,6 +130,7 @@ export function LeadsView({
   const [activeJob, setActiveJob] = useState<LeadGenJob | null>(null);
   const [recentJobs, setRecentJobs] = useState<LeadGenJob[]>([]);
   const [isLoadingJobs, setIsLoadingJobs] = useState(false);
+  const [persistedJobIds, setPersistedJobIds] = useState<string[]>([]);
   const [providerDiagnostics, setProviderDiagnostics] = useState<any[]>([]);
   const [isLoadingDiagnostics, setIsLoadingDiagnostics] = useState(false);
   const pollingTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -221,7 +222,10 @@ export function LeadsView({
           const updatedJob: LeadGenJob = data.job;
           setActiveJob(updatedJob);
           if (Array.isArray(updatedJob.providerDiagnostics) && updatedJob.providerDiagnostics.length > 0) {
-            setProviderDiagnostics(updatedJob.providerDiagnostics);
+            const providerRows = updatedJob.providerDiagnostics.filter((d: any) => d?.type !== 'FILTER_DIAGNOSTICS');
+            if (providerRows.length > 0) {
+              setProviderDiagnostics(providerRows);
+            }
           }
           setRecentJobs(prev => {
             const idx = prev.findIndex(j => j.jobId === updatedJob.jobId);
@@ -264,6 +268,7 @@ export function LeadsView({
         const data = await res.json();
         const jobsList: LeadGenJob[] = Array.isArray(data.jobs) ? data.jobs : [];
         setRecentJobs(jobsList);
+        setPersistedJobIds(jobsList.map(j => j.jobId));
 
         // Active job recovery after page refresh
         const runningJob = jobsList.find(j => j.status === 'RUNNING' || j.status === 'QUEUED');
@@ -3367,6 +3372,7 @@ export function LeadsView({
             setActiveJob={setActiveJob}
             recentJobs={recentJobs}
             isLoadingJobs={isLoadingJobs}
+            persistedJobIds={persistedJobIds}
             onRefreshJobs={fetchRecentJobs}
             onViewDatabaseTab={() => setActiveTab('database')}
             onRetryJob={async (job) => {

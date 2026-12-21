@@ -72,15 +72,36 @@ export class LeadGenWorker {
       const totalWanted = Math.min(Number(claimedJob.total) || Number(criteria.maxLeads) || 10, 50);
       const alreadyCreated = Number(claimedJob.created) || 0;
 
+      const queuedAt = claimedJob.createdAt || new Date().toISOString();
+      const existingFilterDiag = Array.isArray(claimedJob.providerDiagnostics)
+        ? claimedJob.providerDiagnostics.find((d: any) => d?.type === 'FILTER_DIAGNOSTICS')
+        : undefined;
+      const runningAt = existingFilterDiag?.runningAt || claimedJob.updatedAt || new Date().toISOString();
+
       if (alreadyCreated >= totalWanted) {
+        const completedAt = new Date().toISOString();
         console.log(`[LEAD WORKER] Job ${jobId} already reached target lead count (${alreadyCreated}/${totalWanted}). Marking COMPLETED.`);
         await this.context.updateJob(jobId, {
           status: 'COMPLETED',
           progress: 100,
           created: alreadyCreated,
           processed: claimedJob.processed || alreadyCreated,
+          providerDiagnostics: [
+            ...(Array.isArray(claimedJob.providerDiagnostics)
+              ? claimedJob.providerDiagnostics.filter((d: any) => d?.type !== 'FILTER_DIAGNOSTICS')
+              : []),
+            {
+              ...(existingFilterDiag || {}),
+              type: 'FILTER_DIAGNOSTICS',
+              queuedAt,
+              runningAt,
+              runningProgress: existingFilterDiag?.runningProgress ?? 100,
+              completedAt,
+              crmLeadsCreated: existingFilterDiag?.crmLeadsCreated ?? alreadyCreated
+            }
+          ],
           errorMessage: null,
-          updatedAt: new Date().toISOString()
+          updatedAt: completedAt
         }, organizationId);
         return await this.context.getJobById(jobId, organizationId);
       }
@@ -199,7 +220,23 @@ export class LeadGenWorker {
       };
 
       const currentProgressBase = Math.min(25, Math.floor((alreadyCreated / totalWanted) * 100));
-      await this.context.updateJob(jobId, { progress: Math.max(10, currentProgressBase) }, organizationId);
+      const initialRunningProgress = Math.max(10, currentProgressBase);
+      await this.context.updateJob(jobId, {
+        progress: initialRunningProgress,
+        providerDiagnostics: [
+          ...(Array.isArray(claimedJob.providerDiagnostics)
+            ? claimedJob.providerDiagnostics.filter((d: any) => d?.type !== 'FILTER_DIAGNOSTICS')
+            : []),
+          {
+            ...(existingFilterDiag || {}),
+            type: 'FILTER_DIAGNOSTICS',
+            queuedAt,
+            runningAt,
+            runningProgress: initialRunningProgress,
+            completedAt: null
+          }
+        ]
+      }, organizationId);
 
       // 4. Query Sourcing Providers
       const query = buildDynamicSearchQuery({ industry, keywords, city, country });
@@ -636,6 +673,7 @@ export class LeadGenWorker {
       // 6. Transition state to COMPLETED with filtering diagnostics summary
       console.log(`[LEAD WORKER] Job ${jobId} finished. Created: ${createdCount}/${totalWanted}, Processed: ${processedCount}, CRM Leads Created: ${crmLeadsCreated}, Records Rejected: ${recordsRejected}.`);
 
+      const completedAt = new Date().toISOString();
       await this.context.updateJob(jobId, {
         status: 'COMPLETED',
         progress: 100,
@@ -646,6 +684,10 @@ export class LeadGenWorker {
           ...diagnosticsSnapshot,
           {
             type: 'FILTER_DIAGNOSTICS',
+            queuedAt,
+            runningAt,
+            runningProgress: Math.max(50, currentProgressBase),
+            completedAt,
             candidatesRetrieved,
             candidatesNormalized,
             emailsDiscovered,
@@ -660,7 +702,7 @@ export class LeadGenWorker {
           }
         ],
         errorMessage: null,
-        updatedAt: new Date().toISOString()
+        updatedAt: completedAt
       }, organizationId);
 
       return await this.context.getJobById(jobId, organizationId);
