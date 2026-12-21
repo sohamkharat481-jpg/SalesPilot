@@ -34,6 +34,7 @@ import { runEmailAvailabilityFilterTests } from './emailAvailabilityFilter.test'
 import { runOutreachSchedulingUpgradeTestSuite } from './outreachSchedulingUpgrade.test';
 import { runRecipientValidationIncidentTestSuite } from './recipientValidationIncident.test';
 import { runAsyncLeadJobRegressionTests } from './asyncLeadJobRegression.test';
+import { runDashboardBootResilienceTests } from './dashboardBootResilience.test';
 
 async function runAllTests() {
   console.log('==================================================');
@@ -390,6 +391,16 @@ async function runAllTests() {
     totalFailed += res.failed;
   } catch (err) {
     console.error('Async Lead Job Regression suite crashed:', err);
+    totalFailed++;
+  }
+
+  // 35. Dashboard & Auth Boot Resilience Suite
+  try {
+    const res = await runDashboardBootResilienceTests();
+    totalPassed += res.passed;
+    totalFailed += res.failed;
+  } catch (err) {
+    console.error('Dashboard Boot Resilience suite crashed:', err);
     totalFailed++;
   }
 

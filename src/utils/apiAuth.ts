@@ -1,4 +1,5 @@
 import { getSupabaseClient } from '../lib/supabase';
+import { withTimeout, SUPABASE_AUTH_CALL_TIMEOUT_MS } from '../lib/dashboardBoot';
 
 /**
  * Authoritative Auth Session & API Utility
@@ -9,13 +10,21 @@ export async function getValidSupabaseSession(): Promise<string | null> {
   const supabase = getSupabaseClient();
   if (supabase) {
     try {
-      const { data: { session }, error } = await supabase.auth.getSession();
+      const { data: { session }, error } = await withTimeout(
+        supabase.auth.getSession(),
+        SUPABASE_AUTH_CALL_TIMEOUT_MS,
+        'supabase.auth.getSession'
+      );
       if (session?.access_token && !error) {
         // Check if token expires within 60 seconds
         const expiresAt = session.expires_at ? session.expires_at * 1000 : 0;
         if (expiresAt && expiresAt - Date.now() < 60000) {
           try {
-            const { data: { session: refreshedSession }, error: refError } = await supabase.auth.refreshSession();
+            const { data: { session: refreshedSession }, error: refError } = await withTimeout(
+              supabase.auth.refreshSession(),
+              SUPABASE_AUTH_CALL_TIMEOUT_MS,
+              'supabase.auth.refreshSession'
+            );
             if (refreshedSession?.access_token && !refError) {
               try { localStorage.setItem('salespilot_token', refreshedSession.access_token); } catch (_) {}
               return refreshedSession.access_token;
@@ -105,11 +114,15 @@ export async function authenticatedFetch(url: string, init: RequestInit = {}): P
   let res = await fetch(url, { ...init, headers });
 
   // If 401 Unauthorized, attempt a single Supabase session refresh and retry once
-  if (res.status === 401) {
+  if (res.status === 401 && !init.signal?.aborted) {
     const supabase = getSupabaseClient();
     if (supabase) {
       try {
-        const { data: { session }, error } = await supabase.auth.refreshSession();
+        const { data: { session }, error } = await withTimeout(
+          supabase.auth.refreshSession(),
+          SUPABASE_AUTH_CALL_TIMEOUT_MS,
+          'supabase.auth.refreshSession'
+        );
         if (session?.access_token && !error) {
           localStorage.setItem('salespilot_token', session.access_token);
           headers['Authorization'] = `Bearer ${session.access_token}`;
@@ -123,7 +136,11 @@ export async function authenticatedFetch(url: string, init: RequestInit = {}): P
       let hasValidSession = false;
       if (supabase) {
         try {
-          const { data: { session } } = await supabase.auth.getSession();
+          const { data: { session } } = await withTimeout(
+            supabase.auth.getSession(),
+            SUPABASE_AUTH_CALL_TIMEOUT_MS,
+            'supabase.auth.getSession'
+          );
           if (session?.user) {
             hasValidSession = true;
           }

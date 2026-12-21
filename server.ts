@@ -3178,15 +3178,42 @@ async function startServer() {
     if (!orgId) return [];
     const orgLeads = await getAllLeadsAsync(orgId);
     const activeLeads: Lead[] = [];
+    const toArchive: Lead[] = [];
 
     for (const l of orgLeads) {
       if ((l as any).organizationId !== orgId) continue;
       if (!isLeadArchivedOrDeleted(l) && !hasUsableLeadEmail(l)) {
-        await updateLeadAsync(l.id, buildSoftArchiveLeadUpdate(l), orgId);
+        toArchive.push(l);
         continue;
       }
       if (isLeadEligibleForActiveLeads(l)) {
         activeLeads.push(l);
+      }
+    }
+
+    // Bound per-request reconciliation writes so a large backlog never hangs GET /api/v1/leads
+    if (toArchive.length > 0) {
+      const batchSlice = toArchive.slice(0, 25);
+      const batchSize = 5;
+      let archiveTimer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          (async () => {
+            for (let i = 0; i < batchSlice.length; i += batchSize) {
+              const chunk = batchSlice.slice(i, i + batchSize);
+              await Promise.allSettled(
+                chunk.map(l => updateLeadAsync(l.id, buildSoftArchiveLeadUpdate(l), orgId))
+              );
+            }
+          })(),
+          new Promise<void>((resolve) => {
+            archiveTimer = setTimeout(resolve, 4000);
+          })
+        ]);
+      } finally {
+        if (archiveTimer !== undefined) {
+          clearTimeout(archiveTimer);
+        }
       }
     }
 

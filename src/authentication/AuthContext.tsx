@@ -1,6 +1,12 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { WorkspaceUser, UserRole, SubscriptionTier, Organization, TeamMember } from '../types';
 import { getSupabaseClient, isSupabaseConfigured, getSupabaseDiagnostics, SUPABASE_URL } from '../lib/supabase';
+import {
+  withTimeout,
+  fetchWithTimeout,
+  AUTH_INIT_TIMEOUT_MS,
+  SUPABASE_AUTH_CALL_TIMEOUT_MS,
+} from '../lib/dashboardBoot';
 
 import { isVerifiedFounderEmail, isLifetimeSubscriberEmail } from '../security/founderAllowlist';
 
@@ -135,6 +141,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [sessionExpiryCountdown, setSessionExpiryCountdown] = useState<number | null>(null);
   const [lastActive, setLastActive] = useState<number>(Date.now());
   
+  const initInFlightRef = useRef(false);
+  const resolvedAuthUserIdRef = useRef<string | null>(null);
+
   // Navigation view inside authentication cycle
   const [authView, setAuthView] = useState<'login' | 'authenticated' | 'email_verification' | 'profile_setup' | 'org_setup' | 'invite_team'>(() => {
     if (typeof window === 'undefined') return 'login';
@@ -231,12 +240,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // 1. Authoritative Backend Profile & Workspace Membership API
     if (token) {
       try {
-        const res = await fetch('/api/v1/auth/profile', {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          }
-        });
+        const res = await fetchWithTimeout(
+          fetch,
+          '/api/v1/auth/profile',
+          {
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            }
+          },
+          SUPABASE_AUTH_CALL_TIMEOUT_MS
+        );
         if (res.ok) {
           const data = await res.json();
           if (data.success && data.user) {
@@ -256,17 +270,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const supabase = getSupabaseClient();
       if (supabase) {
         try {
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('*')
-            .eq('id', sessionUser.id)
-            .maybeSingle();
-
-          const { data: tm } = await supabase
-            .from('team_members')
-            .select('*, organizations(*)')
-            .eq('user_id', sessionUser.id)
-            .maybeSingle();
+          const [{ data: profile }, { data: tm }] = await withTimeout(
+            Promise.all([
+              supabase
+                .from('profiles')
+                .select('*')
+                .eq('id', sessionUser.id)
+                .maybeSingle(),
+              supabase
+                .from('team_members')
+                .select('*, organizations(*)')
+                .eq('user_id', sessionUser.id)
+                .maybeSingle()
+            ]),
+            SUPABASE_AUTH_CALL_TIMEOUT_MS,
+            'supabase.profile.fallback'
+          );
 
           if (profile?.role) {
             const r = String(profile.role).toUpperCase();
@@ -339,136 +358,190 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const configured = isSupabaseConfigured();
     setIsSandbox(isLocalDev && !configured);
 
+    let mounted = true;
+    const authSafetyTimer = setTimeout(() => {
+      if (!mounted) return;
+      console.warn('[AUTH_INIT_TIMEOUT] Releasing auth loading gate after timeout to prevent indefinite stall.');
+      setIsLoading(false);
+    }, AUTH_INIT_TIMEOUT_MS);
+
     // Initial session checking and OAuth state recovery
     async function initAuth(silent = false) {
-      if (!silent) {
+      if (initInFlightRef.current) {
+        return;
+      }
+      initInFlightRef.current = true;
+
+      const hasCachedSession = Boolean(
+        typeof window !== 'undefined' &&
+        localStorage.getItem('salespilot_token') &&
+        localStorage.getItem('salespilot_user')
+      );
+
+      // Avoid blocking an already-hydrated returning session with an unnecessary loading flip
+      if (!silent && !hasCachedSession) {
         setIsLoading(true);
       }
 
-      // Check for incoming OAuth error parameters in URL (search or hash)
-      if (typeof window !== 'undefined') {
-        const searchParams = new URLSearchParams(window.location.search);
-        let urlError = searchParams.get('error_description') || searchParams.get('error');
-        if (!urlError && window.location.hash) {
-          const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-          urlError = hashParams.get('error_description') || hashParams.get('error');
-        }
-        if (urlError) {
-          const cleanError = decodeURIComponent(urlError.replace(/\+/g, ' '));
-          console.error('[SECURE OAUTH ERROR IN URL]', cleanError);
-          const errLower = cleanError.toLowerCase();
-          const isNetwork = errLower.includes('network') || 
-                            errLower.includes('fetch') || 
-                            errLower.includes('timeout') || 
-                            errLower.includes('connection') || 
-                            errLower.includes('offline');
-          setAuthError(
-            isNetwork 
-              ? "Something went wrong while signing you in. Please try again."
-              : "Google sign-in couldn't be completed. Please try again."
-          );
-          // Clear error from URL query/hash to keep address bar clean
-          window.history.replaceState({}, document.title, window.location.pathname);
-        }
-      }
-
-      const supabase = getSupabaseClient();
-      if (supabase) {
-        try {
-          const hasOAuthCallback = Boolean(window.location.search.includes('code=') || window.location.hash.includes('access_token'));
-          console.info('[AUTH_CALLBACK_REACHED]', hasOAuthCallback);
-          const { data: { session }, error } = await supabase.auth.getSession();
-          if (error) {
-            console.warn('[SUPABASE GET SESSION WARNING]', error);
+      try {
+        // Check for incoming OAuth error parameters in URL (search or hash)
+        if (typeof window !== 'undefined') {
+          const searchParams = new URLSearchParams(window.location.search);
+          let urlError = searchParams.get('error_description') || searchParams.get('error');
+          if (!urlError && window.location.hash) {
+            const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+            urlError = hashParams.get('error_description') || hashParams.get('error');
           }
-          console.info('[SESSION_EXISTS]', Boolean(session), '[USER_ID]', session?.user?.id || null, '[USER_EMAIL]', session?.user?.email || null);
-          if (session?.user) {
-            console.info('[AUTH_INITIALIZED] Valid Supabase session verified for user:', session.user.id);
-            const { user: resolvedUser, organization: resolvedOrg, teamMembers: resolvedTeam } = await resolveAuthenticatedProfile(session.user, session.access_token);
-
-            setUser(resolvedUser);
-            if (resolvedOrg) setOrganization(resolvedOrg);
-            if (resolvedTeam?.length) setTeamMembers(resolvedTeam);
-            setAuthView('authenticated');
-            if (session.access_token) {
-              localStorage.setItem('salespilot_token', session.access_token);
-            }
-            localStorage.setItem('salespilot_user', JSON.stringify(resolvedUser));
-            if (resolvedOrg) {
-              localStorage.setItem('salespilot_org', JSON.stringify(resolvedOrg));
-            }
-            const verifiedWorkspaceId = resolvedOrg?.id || resolvedUser.organizationId;
-            if (verifiedWorkspaceId) {
-              localStorage.setItem('salespilot_workspace_id', verifiedWorkspaceId);
-              try { sessionStorage.setItem('salespilot_workspace_id', verifiedWorkspaceId); } catch (_) {}
-              console.info('[WORKSPACE_INITIALIZED] Active tenant workspace bound:', verifiedWorkspaceId);
-            }
-            console.info('[SESSION_PERSISTED]', Boolean(localStorage.getItem('salespilot_user')));
-
-            // Clean up OAuth callback state in URL without full page reload
-            if (window.location.hash.includes('access_token') || window.location.search.includes('code=') || window.location.pathname.includes('/auth/callback')) {
-              window.history.replaceState({}, document.title, `${window.location.pathname === '/auth/callback' ? '/' : window.location.pathname}${window.location.hash && !window.location.hash.includes('access_token') ? window.location.hash : ''}`);
-            }
-
-            setIsLoading(false);
-            return;
+          if (urlError) {
+            const cleanError = decodeURIComponent(urlError.replace(/\+/g, ' '));
+            console.error('[SECURE OAUTH ERROR IN URL]', cleanError);
+            const errLower = cleanError.toLowerCase();
+            const isNetwork = errLower.includes('network') || 
+                              errLower.includes('fetch') || 
+                              errLower.includes('timeout') || 
+                              errLower.includes('connection') || 
+                              errLower.includes('offline');
+            setAuthError(
+              isNetwork 
+                ? "Something went wrong while signing you in. Please try again."
+                : "Google sign-in couldn't be completed. Please try again."
+            );
+            // Clear error from URL query/hash to keep address bar clean
+            window.history.replaceState({}, document.title, window.location.pathname);
           }
-        } catch (err) {
-          console.warn('[SUPABASE INIT ERROR]', err);
         }
-      }
 
-      // Check stored session token via authoritative backend API call
-      const token = localStorage.getItem('salespilot_token');
-      if (token) {
-        try {
-          const res = await fetch('/api/v1/auth/profile', {
-            headers: {
-              'Authorization': `Bearer ${token}`,
-              'Content-Type': 'application/json'
+        const supabase = getSupabaseClient();
+        let transientAuthFailure = false;
+        if (supabase) {
+          try {
+            const hasOAuthCallback = Boolean(window.location.search.includes('code=') || window.location.hash.includes('access_token'));
+            console.info('[AUTH_CALLBACK_REACHED]', hasOAuthCallback);
+            const { data: { session }, error } = await withTimeout(
+              supabase.auth.getSession(),
+              SUPABASE_AUTH_CALL_TIMEOUT_MS,
+              'supabase.auth.getSession'
+            );
+            if (error) {
+              console.warn('[SUPABASE GET SESSION WARNING]', error);
             }
-          });
-          if (res.ok) {
-            const data = await res.json();
-            if (data.success && data.user) {
-              console.info('[AUTH_INITIALIZED] Token session verified for user:', data.user.id);
-              setUser(data.user);
-              if (data.organization) setOrganization(data.organization);
-              if (data.teamMembers) setTeamMembers(data.teamMembers);
+            console.info('[SESSION_EXISTS]', Boolean(session), '[USER_ID]', session?.user?.id || null, '[USER_EMAIL]', session?.user?.email || null);
+            if (session?.user) {
+              console.info('[AUTH_INITIALIZED] Valid Supabase session verified for user:', session.user.id);
+              resolvedAuthUserIdRef.current = session.user.id;
+              const { user: resolvedUser, organization: resolvedOrg, teamMembers: resolvedTeam } = await withTimeout(
+                resolveAuthenticatedProfile(session.user, session.access_token),
+                AUTH_INIT_TIMEOUT_MS,
+                'resolveAuthenticatedProfile'
+              );
+              if (!mounted) return;
+
+              setUser(resolvedUser);
+              if (resolvedOrg) setOrganization(resolvedOrg);
+              if (resolvedTeam?.length) setTeamMembers(resolvedTeam);
               setAuthView('authenticated');
-              localStorage.setItem('salespilot_user', JSON.stringify(data.user));
-              if (data.organization) {
-                localStorage.setItem('salespilot_org', JSON.stringify(data.organization));
-                const wsId = data.organization.id || data.user.organizationId;
-                if (wsId) {
-                  localStorage.setItem('salespilot_workspace_id', wsId);
-                  try { sessionStorage.setItem('salespilot_workspace_id', wsId); } catch (_) {}
-                  console.info('[WORKSPACE_INITIALIZED] Active tenant workspace bound:', wsId);
-                }
+              if (session.access_token) {
+                localStorage.setItem('salespilot_token', session.access_token);
               }
-              setIsLoading(false);
+              localStorage.setItem('salespilot_user', JSON.stringify(resolvedUser));
+              if (resolvedOrg) {
+                localStorage.setItem('salespilot_org', JSON.stringify(resolvedOrg));
+              }
+              const verifiedWorkspaceId = resolvedOrg?.id || resolvedUser.organizationId;
+              if (verifiedWorkspaceId) {
+                localStorage.setItem('salespilot_workspace_id', verifiedWorkspaceId);
+                try { sessionStorage.setItem('salespilot_workspace_id', verifiedWorkspaceId); } catch (_) {}
+                console.info('[WORKSPACE_INITIALIZED] Active tenant workspace bound:', verifiedWorkspaceId);
+              }
+              console.info('[SESSION_PERSISTED]', Boolean(localStorage.getItem('salespilot_user')));
+
+              // Clean up OAuth callback state in URL without full page reload
+              if (window.location.hash.includes('access_token') || window.location.search.includes('code=') || window.location.pathname.includes('/auth/callback')) {
+                window.history.replaceState({}, document.title, `${window.location.pathname === '/auth/callback' ? '/' : window.location.pathname}${window.location.hash && !window.location.hash.includes('access_token') ? window.location.hash : ''}`);
+              }
+
               return;
             }
+          } catch (err) {
+            transientAuthFailure = true;
+            console.warn('[SUPABASE INIT ERROR]', err);
           }
-        } catch (pErr) {
-          console.warn('[PROFILE VERIFICATION ERROR]', pErr);
+        }
+
+        // Check stored session token via authoritative backend API call
+        const token = localStorage.getItem('salespilot_token');
+        if (token) {
+          try {
+            const res = await fetchWithTimeout(
+              fetch,
+              '/api/v1/auth/profile',
+              {
+                headers: {
+                  'Authorization': `Bearer ${token}`,
+                  'Content-Type': 'application/json'
+                }
+              },
+              SUPABASE_AUTH_CALL_TIMEOUT_MS
+            );
+            if (res.ok) {
+              const data = await res.json();
+              if (data.success && data.user && mounted) {
+                console.info('[AUTH_INITIALIZED] Token session verified for user:', data.user.id);
+                resolvedAuthUserIdRef.current = data.user.id;
+                setUser(data.user);
+                if (data.organization) setOrganization(data.organization);
+                if (data.teamMembers) setTeamMembers(data.teamMembers);
+                setAuthView('authenticated');
+                localStorage.setItem('salespilot_user', JSON.stringify(data.user));
+                if (data.organization) {
+                  localStorage.setItem('salespilot_org', JSON.stringify(data.organization));
+                  const wsId = data.organization.id || data.user.organizationId;
+                  if (wsId) {
+                    localStorage.setItem('salespilot_workspace_id', wsId);
+                    try { sessionStorage.setItem('salespilot_workspace_id', wsId); } catch (_) {}
+                    console.info('[WORKSPACE_INITIALIZED] Active tenant workspace bound:', wsId);
+                  }
+                }
+                return;
+              }
+            } else if (res.status >= 500) {
+              transientAuthFailure = true;
+            }
+          } catch (pErr) {
+            transientAuthFailure = true;
+            console.warn('[PROFILE VERIFICATION ERROR]', pErr);
+          }
+        }
+
+        // Preserve hydrated state only on transient network/timeout so user can retry (server still enforces 401 on all protected APIs)
+        if (transientAuthFailure && hasCachedSession) {
+          console.warn('[AUTH_TRANSIENT_TIMEOUT] Auth verification timed out/failed transiently; keeping UI unblocked for retry.');
+          return;
+        }
+
+        // Unauthenticated / expired token state
+        if (mounted) {
+          resolvedAuthUserIdRef.current = null;
+          clearUserClientState();
+          setUser(null);
+          setOrganization(null);
+          setTeamMembers([]);
+          setAuthView('login');
+        }
+      } finally {
+        initInFlightRef.current = false;
+        clearTimeout(authSafetyTimer);
+        if (mounted) {
+          setIsLoading(false);
         }
       }
-
-      // Unauthenticated / expired token state
-      clearUserClientState();
-      setUser(null);
-      setOrganization(null);
-      setTeamMembers([]);
-      setAuthView('login');
-      setIsLoading(false);
     }
 
-    // Listen for Supabase auth state changes
+    // Listen for Supabase auth state changes (defer profile resolution outside callback lock)
     const supabase = getSupabaseClient();
     let subscription: any = null;
     if (supabase) {
-      const { data } = supabase.auth.onAuthStateChange(async (event, session) => {
+      const { data } = supabase.auth.onAuthStateChange((event, session) => {
         console.info('[AUTH_EVENT]', event, '[SESSION_EXISTS]', Boolean(session), '[USER_ID]', session?.user?.id || null);
         if ((event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session?.user) {
           if (event === 'TOKEN_REFRESHED') {
@@ -479,31 +552,56 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             return;
           }
 
-          const { user: resolvedUser, organization: resolvedOrg, teamMembers: resolvedTeam } = await resolveAuthenticatedProfile(session.user, session.access_token);
-
-          setUser(resolvedUser);
-          if (resolvedOrg) setOrganization(resolvedOrg);
-          if (resolvedTeam?.length) setTeamMembers(resolvedTeam);
-          setAuthView('authenticated');
-          localStorage.setItem('salespilot_token', session.access_token);
-          localStorage.setItem('salespilot_user', JSON.stringify(resolvedUser));
-          if (resolvedOrg) {
-            localStorage.setItem('salespilot_org', JSON.stringify(resolvedOrg));
-          }
-          const verifiedWorkspaceId = resolvedOrg?.id || resolvedUser.organizationId;
-          if (verifiedWorkspaceId) {
-            localStorage.setItem('salespilot_workspace_id', verifiedWorkspaceId);
-            try { sessionStorage.setItem('salespilot_workspace_id', verifiedWorkspaceId); } catch (_) {}
-            console.info('[WORKSPACE_INITIALIZED] Active tenant workspace bound:', verifiedWorkspaceId);
+          // Avoid duplicate profile resolution inside INITIAL_SESSION when initAuth is already handling the same user
+          if (event === 'INITIAL_SESSION' && (initInFlightRef.current || resolvedAuthUserIdRef.current === session.user.id)) {
+            return;
           }
 
-          if (window.location.hash.includes('access_token') || window.location.search.includes('code=') || window.location.pathname.includes('/auth/callback')) {
-            window.history.replaceState({}, document.title, `${window.location.pathname === '/auth/callback' ? '/' : window.location.pathname}${window.location.hash && !window.location.hash.includes('access_token') ? window.location.hash : ''}`);
-          }
+          const eventUser = session.user;
+          const eventToken = session.access_token;
+          setTimeout(async () => {
+            if (!mounted) return;
+            try {
+              const { user: resolvedUser, organization: resolvedOrg, teamMembers: resolvedTeam } = await withTimeout(
+                resolveAuthenticatedProfile(eventUser, eventToken),
+                AUTH_INIT_TIMEOUT_MS,
+                'resolveAuthenticatedProfile.event'
+              );
+              if (!mounted) return;
+              resolvedAuthUserIdRef.current = eventUser.id;
+              setUser(resolvedUser);
+              if (resolvedOrg) setOrganization(resolvedOrg);
+              if (resolvedTeam?.length) setTeamMembers(resolvedTeam);
+              setAuthView('authenticated');
+              setIsLoading(false);
+              localStorage.setItem('salespilot_token', eventToken);
+              localStorage.setItem('salespilot_user', JSON.stringify(resolvedUser));
+              if (resolvedOrg) {
+                localStorage.setItem('salespilot_org', JSON.stringify(resolvedOrg));
+              }
+              const verifiedWorkspaceId = resolvedOrg?.id || resolvedUser.organizationId;
+              if (verifiedWorkspaceId) {
+                localStorage.setItem('salespilot_workspace_id', verifiedWorkspaceId);
+                try { sessionStorage.setItem('salespilot_workspace_id', verifiedWorkspaceId); } catch (_) {}
+                console.info('[WORKSPACE_INITIALIZED] Active tenant workspace bound:', verifiedWorkspaceId);
+              }
+
+              if (window.location.hash.includes('access_token') || window.location.search.includes('code=') || window.location.pathname.includes('/auth/callback')) {
+                window.history.replaceState({}, document.title, `${window.location.pathname === '/auth/callback' ? '/' : window.location.pathname}${window.location.hash && !window.location.hash.includes('access_token') ? window.location.hash : ''}`);
+              }
+            } catch (evtErr) {
+              console.warn('[AUTH_EVENT_PROFILE_WARNING]', evtErr);
+              if (mounted) {
+                setIsLoading(false);
+              }
+            }
+          }, 0);
         } else if (event === 'SIGNED_OUT') {
+          resolvedAuthUserIdRef.current = null;
           clearUserClientState();
           setUser(null);
           setAuthView('login');
+          setIsLoading(false);
         }
       });
       subscription = data.subscription;
@@ -523,13 +621,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const handleSessionExpired = async () => {
       const sbClient = getSupabaseClient();
       if (sbClient) {
-        const { data: { session } } = await sbClient.auth.getSession();
-        if (session?.user) {
-          console.info('[AUTH SESSION CHECK] Active Supabase session verified. Suppressing session_expired.');
-          return;
-        }
+        try {
+          const { data: { session } } = await withTimeout(
+            sbClient.auth.getSession(),
+            SUPABASE_AUTH_CALL_TIMEOUT_MS,
+            'supabase.auth.getSession.expiryCheck'
+          );
+          if (session?.user) {
+            console.info('[AUTH SESSION CHECK] Active Supabase session verified. Suppressing session_expired.');
+            return;
+          }
+        } catch (_) {}
       }
       console.warn('[AUTH SESSION EXPIRED] Session expired event received and confirmed. Showing login.');
+      resolvedAuthUserIdRef.current = null;
       clearUserClientState();
       setUser(null);
       setOrganization(null);
@@ -541,6 +646,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener('salespilot:session_expired', handleSessionExpired);
 
     return () => {
+      mounted = false;
+      initInFlightRef.current = false;
+      clearTimeout(authSafetyTimer);
       if (subscription) {
         subscription.unsubscribe();
       }

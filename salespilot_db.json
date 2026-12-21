@@ -33155,7 +33155,7 @@
       "company": "Alpha Corp",
       "status": "NEW",
       "createdAt": "2026-12-21T18:28:22.543Z",
-      "assignedToId": "usr_alpha_1797877126378"
+      "assignedToId": "usr_alpha_1797877702543"
     },
     {
       "id": "lead_beta_01",
@@ -33166,7 +33166,7 @@
       "company": "Beta Corp",
       "status": "NEW",
       "createdAt": "2026-12-21T18:28:22.543Z",
-      "assignedToId": "usr_beta_1797877126378"
+      "assignedToId": "usr_beta_1797877702543"
     },
     {
       "id": "lead_crm_smoke_1795360387551",
@@ -56448,7 +56448,8 @@
       "email": "alice@prospect.com",
       "company": "Alice Co",
       "status": "NEW",
-      "createdAt": "2026-12-21T18:28:19.513Z"
+      "createdAt": "2026-12-21T18:28:19.513Z",
+      "assignedToId": "usr_iso_a_1797877699513"
     },
     {
       "id": "lead_b_1797877699595",
@@ -56458,17 +56459,22 @@
       "email": "bob@prospect.com",
       "company": "Bob Corp",
       "status": "NEW",
-      "createdAt": "2026-12-21T18:28:19.595Z"
+      "createdAt": "2026-12-21T18:28:19.595Z",
+      "assignedToId": "usr_iso_b_1797877699513"
     },
     {
       "id": "lead_a_1797877702196",
       "organizationId": "org_test_alpha_1797877702196",
-      "name": "Lead Alpha"
+      "name": "Lead Alpha",
+      "userId": "usr_alpha_1797877702196",
+      "assignedToId": "usr_alpha_1797877702196"
     },
     {
       "id": "lead_b_1797877702196",
       "organizationId": "org_test_beta_1797877702196",
-      "name": "Lead Beta"
+      "name": "Lead Beta",
+      "userId": "usr_beta_1797877702196",
+      "assignedToId": "usr_beta_1797877702196"
     },
     {
       "id": "lead_crm_smoke_1797877702752",
@@ -56478,7 +56484,8 @@
       "email": "priya.sharma@techscale.in",
       "company": "TechScale India",
       "status": "CONTACTED",
-      "createdAt": "2026-12-21T18:28:22.752Z"
+      "createdAt": "2026-12-21T18:28:22.752Z",
+      "assignedToId": "usr_alpha_1797877702543"
     },
     {
       "id": "lead_alpha_01_1797877703310",
@@ -56493,7 +56500,8 @@
       "status": "NEW",
       "industry": "Information Technology",
       "country": "India",
-      "createdAt": "2026-12-21T18:28:23.310Z"
+      "createdAt": "2026-12-21T18:28:23.310Z",
+      "assignedToId": "usr_flow_test_alpha"
     },
     {
       "id": "lead_alpha_02_1797877703310",
@@ -56508,7 +56516,8 @@
       "status": "NEW",
       "industry": "Financial Services",
       "country": "India",
-      "createdAt": "2026-12-21T18:28:23.310Z"
+      "createdAt": "2026-12-21T18:28:23.310Z",
+      "assignedToId": "usr_flow_test_alpha"
     },
     {
       "id": "lead_alpha_03_1797877703310",
@@ -56523,7 +56532,8 @@
       "status": "NEW",
       "industry": "Analytics",
       "country": "India",
-      "createdAt": "2026-12-21T18:28:23.310Z"
+      "createdAt": "2026-12-21T18:28:23.310Z",
+      "assignedToId": "usr_flow_test_alpha"
     },
     {
       "id": "lead_filt_01_1797877703641",
@@ -56537,7 +56547,8 @@
       "title": "Founder & CEO",
       "status": "NEW",
       "campaignId": "camp_target_verified",
-      "createdAt": "2026-12-21T18:28:23.641Z"
+      "createdAt": "2026-12-21T18:28:23.641Z",
+      "assignedToId": "usr_flow_test_alpha"
     },
     {
       "id": "lead_filt_02_1797877703641",
@@ -56551,7 +56562,8 @@
       "title": "VP of Marketing",
       "status": "CONTACTED",
       "campaignId": "camp_q4_enterprise",
-      "createdAt": "2026-12-21T18:28:23.641Z"
+      "createdAt": "2026-12-21T18:28:23.641Z",
+      "assignedToId": "usr_flow_test_alpha"
     },
     {
       "id": "lead_filt_03_1797877703641",
@@ -56565,7 +56577,8 @@
       "title": "Sales Director",
       "status": "INTERESTED",
       "campaignId": "camp_q4_midmarket",
-      "createdAt": "2026-12-21T18:28:23.641Z"
+      "createdAt": "2026-12-21T18:28:23.641Z",
+      "assignedToId": "usr_flow_test_alpha"
     },
     {
       "id": "lead_filt_04_1797877703641",
@@ -56579,7 +56592,8 @@
       "title": "Co-Founder",
       "status": "NEW",
       "campaignId": "camp_target_verified",
-      "createdAt": "2026-12-21T18:28:23.641Z"
+      "createdAt": "2026-12-21T18:28:23.641Z",
+      "assignedToId": "usr_flow_test_alpha"
     },
     {
       "id": "lead_foreign_1797877703936",
@@ -56592,7 +56606,8 @@
       "company": "Other Corp",
       "title": "Director",
       "status": "NEW",
-      "createdAt": "2026-12-21T18:28:23.936Z"
+      "createdAt": "2026-12-21T18:28:23.936Z",
+      "assignedToId": "usr_flow_test_beta"
     },
     {
       "id": "ld_alpha_1797877704106",
@@ -56602,7 +56617,8 @@
       "company": "TechCorp India",
       "email": "priya@techcorp.in",
       "status": "NEW",
-      "createdAt": "2026-12-21T18:28:25.041Z"
+      "createdAt": "2026-12-21T18:28:25.041Z",
+      "assignedToId": "usr_sales_1797877704106"
     },
     {
       "id": "ld_beta_1797877704106",
@@ -56612,7 +56628,8 @@
       "company": "Beta Industries",
       "email": "rajesh@betaind.com",
       "status": "NEW",
-      "createdAt": "2026-12-21T18:28:25.100Z"
+      "createdAt": "2026-12-21T18:28:25.100Z",
+      "assignedToId": "usr_beta_1797877704106"
     },
     {
       "id": "ld_client_a_1797877705299",
@@ -56622,7 +56639,8 @@
       "company": "Mehta Global",
       "email": "vikram@mehtaglobal.com",
       "status": "NEW",
-      "createdAt": "2026-12-21T18:28:25.524Z"
+      "createdAt": "2026-12-21T18:28:25.524Z",
+      "assignedToId": "usr_client_a_1797877705299"
     },
     {
       "id": "ld_client_b_1797877705299",
@@ -56632,7 +56650,8 @@
       "company": "Raina Logistics",
       "email": "suresh@rainalogistics.com",
       "status": "NEW",
-      "createdAt": "2026-12-21T18:28:25.739Z"
+      "createdAt": "2026-12-21T18:28:25.739Z",
+      "assignedToId": "usr_client_b_1797877705299"
     },
     {
       "id": "lead_a1_1797877705947",
@@ -56646,7 +56665,8 @@
       "notes": "Inbound demo request from product landing page.",
       "isTest": false,
       "isSimulated": false,
-      "createdAt": "2026-12-21T18:28:26.030Z"
+      "createdAt": "2026-12-21T18:28:26.030Z",
+      "assignedToId": "usr_prod_cust_a_1797877705947"
     },
     {
       "id": "lead_a2_1797877705947",
@@ -56660,7 +56680,8 @@
       "notes": "Follow-up requested after initial outreach sequence.",
       "isTest": false,
       "isSimulated": false,
-      "createdAt": "2026-12-21T18:28:26.030Z"
+      "createdAt": "2026-12-21T18:28:26.030Z",
+      "assignedToId": "usr_prod_cust_a_1797877705947"
     },
     {
       "id": "lead_a_1797877708399_1",
@@ -56671,7 +56692,8 @@
       "company": "Fintech Corp 1",
       "email": "contact1@fintech1.in",
       "status": "NEW",
-      "createdAt": "2026-12-21T18:28:28.790Z"
+      "createdAt": "2026-12-21T18:28:28.790Z",
+      "assignedToId": "usr_async_a_1797877708399"
     },
     {
       "id": "lead_a_1797877708399_2",
@@ -56682,7 +56704,8 @@
       "company": "Fintech Corp 2",
       "email": "contact2@fintech2.in",
       "status": "NEW",
-      "createdAt": "2026-12-21T18:28:28.823Z"
+      "createdAt": "2026-12-21T18:28:28.823Z",
+      "assignedToId": "usr_async_a_1797877708399"
     },
     {
       "id": "lead_a_1797877708399_3",
@@ -56693,7 +56716,8 @@
       "company": "Fintech Corp 3",
       "email": "contact3@fintech3.in",
       "status": "NEW",
-      "createdAt": "2026-12-21T18:28:28.858Z"
+      "createdAt": "2026-12-21T18:28:28.858Z",
+      "assignedToId": "usr_async_a_1797877708399"
     },
     {
       "id": "lead_no_email_1797877711397",
@@ -56703,7 +56727,9 @@
       "emailStatus": "EMAIL_NOT_FOUND",
       "emailSource": "NONE",
       "status": "NEW",
-      "createdAt": "2026-12-21T18:28:31.888Z"
+      "createdAt": "2026-12-21T18:28:31.888Z",
+      "userId": "usr_async_reg_1797877711397",
+      "assignedToId": "usr_async_reg_1797877711397"
     }
   ],
   "campaigns": [
@@ -117064,6 +117090,406 @@
         "plan": "GROWTH"
       },
       "idempotencyKey": "sub_reminder_sub_7d_1797877706304_1d"
+    },
+    {
+      "id": "ntf_2281c7ff53db48a58120fadd087cd36f",
+      "organizationId": "org_test_reject_1797877124886",
+      "userId": "usr_test_reject_1797877124886",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_test_reject_1797877124886_1797877124921",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:56.217Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_test_reject_1797877124886_1797877124921",
+        "expiredAt": "2026-12-21T18:18:44.921Z",
+        "plan": "BUSINESS"
+      },
+      "idempotencyKey": "sub_expired_sub_org_test_reject_1797877124886_1797877124921"
+    },
+    {
+      "id": "ntf_f6fedb47744145d5bb1b3dce60ca4919",
+      "organizationId": "org_expired_1797877129058",
+      "userId": "usr_expired_1797877129058",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_expired_1797877129058",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:56.304Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_expired_1797877129058",
+        "expiredAt": "2026-12-21T16:18:49.092Z",
+        "plan": "STARTER"
+      },
+      "idempotencyKey": "sub_expired_sub_org_expired_1797877129058"
+    },
+    {
+      "id": "ntf_f896377707094a288b62618af31c5970",
+      "organizationId": "org_expired_login_1797877129058",
+      "userId": "usr_expired_login_1797877129058",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_expired_login_1797877129058",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:56.392Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_expired_login_1797877129058",
+        "expiredAt": "2026-12-20T18:18:49.158Z",
+        "plan": "BUSINESS"
+      },
+      "idempotencyKey": "sub_expired_sub_org_expired_login_1797877129058"
+    },
+    {
+      "id": "ntf_0e570ae5b0c04aeb9e6c013974661346",
+      "organizationId": "org_api_lock_1797877129058",
+      "userId": "usr_api_lock_1797877129058",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_api_lock_1797877129058",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:56.428Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_api_lock_1797877129058",
+        "expiredAt": "2026-12-16T18:18:49.192Z",
+        "plan": "STARTER"
+      },
+      "idempotencyKey": "sub_expired_sub_org_api_lock_1797877129058"
+    },
+    {
+      "id": "ntf_9a6d7694884c49bfb0f2d2bad30b2dff",
+      "organizationId": "org_utr_lock_1797877129058",
+      "userId": "usr_utr_lock_1797877129058",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_utr_lock_1797877129058",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:56.503Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_utr_lock_1797877129058",
+        "expiredAt": "2026-12-16T18:18:49.227Z",
+        "plan": "STARTER"
+      },
+      "idempotencyKey": "sub_expired_sub_org_utr_lock_1797877129058"
+    },
+    {
+      "id": "ntf_5b87b86064e744c59b9d0d6378360353",
+      "organizationId": "org_pending_lock_1797877129058",
+      "userId": "usr_pending_lock_1797877129058",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_pending_lock_1797877129058",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:56.571Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_pending_lock_1797877129058",
+        "expiredAt": "2026-12-21T18:18:49.326Z",
+        "plan": "GROWTH"
+      },
+      "idempotencyKey": "sub_expired_sub_org_pending_lock_1797877129058"
+    },
+    {
+      "id": "ntf_0313d7b6dce044168e12ed2da194ee69",
+      "organizationId": "org_ls_tamper_1797877129058",
+      "userId": "usr_ls_tamper_1797877129058",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_ls_tamper_1797877129058",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:56.607Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_ls_tamper_1797877129058",
+        "expiredAt": "2026-12-11T18:18:49.808Z",
+        "plan": "STARTER"
+      },
+      "idempotencyKey": "sub_expired_sub_org_ls_tamper_1797877129058"
+    },
+    {
+      "id": "ntf_e935e4587766462cbb8d58d26b20e3c0",
+      "organizationId": "org_customer_expired_1797877129058",
+      "userId": "usr_cust_1797877129058",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_customer_expired_1797877129058",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:56.641Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_customer_expired_1797877129058",
+        "expiredAt": "2026-12-11T18:18:49.840Z",
+        "plan": "STARTER"
+      },
+      "idempotencyKey": "sub_expired_sub_org_customer_expired_1797877129058"
+    },
+    {
+      "id": "ntf_a29cd17b893542a790eef2e1d6932225",
+      "organizationId": "org_user_tamper_1797877129058",
+      "userId": "usr_victim_1797877129058",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_user_tamper_1797877129058",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:56.675Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_user_tamper_1797877129058",
+        "expiredAt": "2026-12-16T18:18:49.906Z",
+        "plan": "STARTER"
+      },
+      "idempotencyKey": "sub_expired_sub_org_user_tamper_1797877129058"
+    },
+    {
+      "id": "ntf_8d2403eee5914510892574b73bcfd413",
+      "organizationId": "org_tenant_b_1797877129058",
+      "userId": "usr_tenant_b_1797877129058",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_tenant_b_1797877129058",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:56.708Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_tenant_b_1797877129058",
+        "expiredAt": "2026-12-21T18:18:39.974Z",
+        "plan": "STARTER"
+      },
+      "idempotencyKey": "sub_expired_sub_org_tenant_b_1797877129058"
+    },
+    {
+      "id": "ntf_ee29620905164ef594840dc7e9431dde",
+      "organizationId": "org_test_reject_1797877700037",
+      "userId": "usr_test_reject_1797877700037",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_test_reject_1797877700037_1797877700114",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:56.775Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_test_reject_1797877700037_1797877700114",
+        "expiredAt": "2026-12-21T18:28:20.114Z",
+        "plan": "BUSINESS"
+      },
+      "idempotencyKey": "sub_expired_sub_org_test_reject_1797877700037_1797877700114"
+    },
+    {
+      "id": "ntf_27b5bdaa5ce64e259b0e129fb6f97b29",
+      "organizationId": "org_expired_1797877706304",
+      "userId": "usr_expired_1797877706304",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_expired_1797877706304",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:56.815Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_expired_1797877706304",
+        "expiredAt": "2026-12-21T16:28:26.407Z",
+        "plan": "STARTER"
+      },
+      "idempotencyKey": "sub_expired_sub_org_expired_1797877706304"
+    },
+    {
+      "id": "ntf_925a2f9532b2413bbe8da55edcab78c5",
+      "organizationId": "org_expired_login_1797877706304",
+      "userId": "usr_expired_login_1797877706304",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_expired_login_1797877706304",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:56.851Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_expired_login_1797877706304",
+        "expiredAt": "2026-12-20T18:28:26.524Z",
+        "plan": "BUSINESS"
+      },
+      "idempotencyKey": "sub_expired_sub_org_expired_login_1797877706304"
+    },
+    {
+      "id": "ntf_57f25c69fcdc4f93808c599eb9511374",
+      "organizationId": "org_api_lock_1797877706304",
+      "userId": "usr_api_lock_1797877706304",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_api_lock_1797877706304",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:56.886Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_api_lock_1797877706304",
+        "expiredAt": "2026-12-16T18:28:26.604Z",
+        "plan": "STARTER"
+      },
+      "idempotencyKey": "sub_expired_sub_org_api_lock_1797877706304"
+    },
+    {
+      "id": "ntf_84fb3549289e4d3bb6dde832b4e89590",
+      "organizationId": "org_utr_lock_1797877706304",
+      "userId": "usr_utr_lock_1797877706304",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_utr_lock_1797877706304",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:56.955Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_utr_lock_1797877706304",
+        "expiredAt": "2026-12-16T18:28:26.650Z",
+        "plan": "STARTER"
+      },
+      "idempotencyKey": "sub_expired_sub_org_utr_lock_1797877706304"
+    },
+    {
+      "id": "ntf_e6325ef1aa8f484b91a57c6e5e9f0f64",
+      "organizationId": "org_pending_lock_1797877706304",
+      "userId": "usr_pending_lock_1797877706304",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_pending_lock_1797877706304",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:57.026Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_pending_lock_1797877706304",
+        "expiredAt": "2026-12-21T18:28:26.826Z",
+        "plan": "GROWTH"
+      },
+      "idempotencyKey": "sub_expired_sub_org_pending_lock_1797877706304"
+    },
+    {
+      "id": "ntf_e98a5fdfab7d4bd6be445210706cabc7",
+      "organizationId": "org_ls_tamper_1797877706304",
+      "userId": "usr_ls_tamper_1797877706304",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_ls_tamper_1797877706304",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:57.081Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_ls_tamper_1797877706304",
+        "expiredAt": "2026-12-11T18:28:27.434Z",
+        "plan": "STARTER"
+      },
+      "idempotencyKey": "sub_expired_sub_org_ls_tamper_1797877706304"
+    },
+    {
+      "id": "ntf_de9d6d2690da4163ab34f7754703147b",
+      "organizationId": "org_customer_expired_1797877706304",
+      "userId": "usr_cust_1797877706304",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_customer_expired_1797877706304",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:57.121Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_customer_expired_1797877706304",
+        "expiredAt": "2026-12-11T18:28:27.494Z",
+        "plan": "STARTER"
+      },
+      "idempotencyKey": "sub_expired_sub_org_customer_expired_1797877706304"
+    },
+    {
+      "id": "ntf_fe4a309cb6d84720a6f53b357e3c511d",
+      "organizationId": "org_user_tamper_1797877706304",
+      "userId": "usr_victim_1797877706304",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_user_tamper_1797877706304",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:57.154Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_user_tamper_1797877706304",
+        "expiredAt": "2026-12-16T18:28:27.565Z",
+        "plan": "STARTER"
+      },
+      "idempotencyKey": "sub_expired_sub_org_user_tamper_1797877706304"
+    },
+    {
+      "id": "ntf_fd91fc8018b3438bbf3d249f4fc0bfa8",
+      "organizationId": "org_tenant_b_1797877706304",
+      "userId": "usr_tenant_b_1797877706304",
+      "type": "SUBSCRIPTION_EXPIRED",
+      "title": "Subscription Expired",
+      "message": "Your SalesPilot subscription has expired. Renew your subscription to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_org_tenant_b_1797877706304",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-21T18:40:57.188Z",
+      "readAt": null,
+      "metadata": {
+        "subscriptionId": "sub_org_tenant_b_1797877706304",
+        "expiredAt": "2026-12-21T18:28:17.656Z",
+        "plan": "STARTER"
+      },
+      "idempotencyKey": "sub_expired_sub_org_tenant_b_1797877706304"
     }
   ],
   "payments": [
@@ -150237,7 +150663,7 @@
       "user_id": "usr_test_reject_1797877124886",
       "plan": "BUSINESS",
       "billing_cycle": "monthly",
-      "status": "CANCELLED",
+      "status": "EXPIRED",
       "current_period_start": "2026-12-21T18:18:44.921Z",
       "current_period_end": "2026-12-21T18:18:44.921Z",
       "created_at": "2026-12-21T18:18:44.921Z",
@@ -150364,7 +150790,7 @@
       "user_id": "usr_utr_lock_1797877129058",
       "plan": "STARTER",
       "billing_cycle": "monthly",
-      "status": "PENDING_VERIFICATION",
+      "status": "EXPIRED",
       "current_period_start": "2026-11-16T18:18:49.227Z",
       "current_period_end": "2026-12-16T18:18:49.227Z",
       "created_at": "2026-12-21T18:18:49.227Z",
@@ -150376,7 +150802,7 @@
       "user_id": "usr_pending_lock_1797877129058",
       "plan": "GROWTH",
       "billing_cycle": "monthly",
-      "status": "PENDING_VERIFICATION",
+      "status": "EXPIRED",
       "current_period_start": "2026-12-21T18:18:49.326Z",
       "current_period_end": "2026-12-21T18:18:49.326Z",
       "created_at": "2026-12-21T18:18:49.326Z",
@@ -150520,7 +150946,7 @@
       "user_id": "usr_test_reject_1797877700037",
       "plan": "BUSINESS",
       "billing_cycle": "monthly",
-      "status": "CANCELLED",
+      "status": "EXPIRED",
       "current_period_start": "2026-12-21T18:28:20.114Z",
       "current_period_end": "2026-12-21T18:28:20.114Z",
       "created_at": "2026-12-21T18:28:20.114Z",
@@ -150647,7 +151073,7 @@
       "user_id": "usr_utr_lock_1797877706304",
       "plan": "STARTER",
       "billing_cycle": "monthly",
-      "status": "PENDING_VERIFICATION",
+      "status": "EXPIRED",
       "current_period_start": "2026-11-16T18:28:26.650Z",
       "current_period_end": "2026-12-16T18:28:26.650Z",
       "created_at": "2026-12-21T18:28:26.650Z",
@@ -150659,7 +151085,7 @@
       "user_id": "usr_pending_lock_1797877706304",
       "plan": "GROWTH",
       "billing_cycle": "monthly",
-      "status": "PENDING_VERIFICATION",
+      "status": "EXPIRED",
       "current_period_start": "2026-12-21T18:28:26.826Z",
       "current_period_end": "2026-12-21T18:28:26.826Z",
       "created_at": "2026-12-21T18:28:26.826Z",
