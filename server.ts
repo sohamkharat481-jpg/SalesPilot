@@ -260,6 +260,7 @@ function getPort(): number {
 
 const PORT = getPort();
 const app = express();
+export const serverInitPromise: Promise<void> = Promise.resolve();
 export { app };
 
 // Initialize in-memory mock database state representing the Supabase state.
@@ -9526,7 +9527,8 @@ Ensure the output is strictly valid JSON format.`;
         return res.status(orgStatus || 403).json({ success: false, error: orgErr || 'Organization access denied.' });
       }
 
-      const { count = 10, criteria, ...rest } = req.body;
+      const body = req.body || {};
+      const { count = 10, criteria, ...rest } = body;
       const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
       const now = new Date().toISOString();
       const jobCriteria = { ...(criteria || {}), ...rest, maxLeads: Number(count) || Number(criteria?.maxLeads) || Number(rest?.maxLeads) || 10 };
@@ -9551,7 +9553,7 @@ Ensure the output is strictly valid JSON format.`;
       await addLeadGenJobAsync(newJob);
 
       // Support immediate inline execution or return QUEUED for durable /run endpoint dispatch
-      const shouldRunImmediately = req.query?.run === 'true' || req.body?.runImmediately === true;
+      const shouldRunImmediately = req.query?.run === 'true' || body.runImmediately === true;
       if (shouldRunImmediately) {
         const processedJob = await leadGenWorker.processJob(newJob.jobId, orgId, jobCriteria);
         return res.status(201).json({ success: true, job: processedJob || newJob });
@@ -9567,6 +9569,7 @@ Ensure the output is strictly valid JSON format.`;
 
   // POST Trigger or Resume Lead Generation Job (Atomic & Serverless Durable)
   app.post('/api/v1/leads/generate/jobs/:jobId/run', async (req, res) => {
+    res.setHeader('Content-Type', 'application/json');
     try {
       const user = getAuthenticatedUser(req);
       if (!user) {
@@ -9583,11 +9586,13 @@ Ensure the output is strictly valid JSON format.`;
         return res.status(404).json({ success: false, error: 'Job not found or access denied.' });
       }
 
+      const body = req.body || {};
       // Execute worker using database-backed atomic claim and resumption
-      const updatedJob = await leadGenWorker.processJob(job.jobId, orgId, req.body?.criteria);
-      res.json({ success: true, message: `Job ${jobId} executed.`, job: updatedJob || job });
+      const updatedJob = await leadGenWorker.processJob(job.jobId, orgId, body.criteria || job.criteria);
+      return res.json({ success: true, message: `Job ${jobId} executed.`, job: updatedJob || job });
     } catch (err: any) {
-      res.status(500).json({ success: false, error: err.message });
+      console.error('[LEAD JOBS] Run job error:', err);
+      return res.status(500).json({ success: false, error: err?.message || 'Lead generation job execution failed.', code: 'LEAD_GEN_FAILED' });
     }
   });
 
@@ -23816,7 +23821,7 @@ Keep your reply professional, warm, results-oriented, and highly specific to the
     });
   }
 
-  if (!process.env.VERCEL) {
+  if (!process.env.VERCEL && process.env.NODE_ENV !== 'test' && !process.env.NO_SERVER_LISTEN) {
     app.listen(PORT, '0.0.0.0', () => {
       console.log('[LAUNCH] SalesPilot server running on port ' + PORT);
     });

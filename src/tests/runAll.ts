@@ -33,6 +33,7 @@ import { runGoogleMapsM2mAccessTests } from './googleMapsM2mAccess.test';
 import { runEmailAvailabilityFilterTests } from './emailAvailabilityFilter.test';
 import { runOutreachSchedulingUpgradeTestSuite } from './outreachSchedulingUpgrade.test';
 import { runRecipientValidationIncidentTestSuite } from './recipientValidationIncident.test';
+import { runAsyncLeadJobRegressionTests } from './asyncLeadJobRegression.test';
 
 async function runAllTests() {
   console.log('==================================================');
@@ -379,6 +380,16 @@ async function runAllTests() {
     totalFailed += res.failed;
   } catch (err) {
     console.error('Recipient Validation Incident suite crashed:', err);
+    totalFailed++;
+  }
+
+  // 34. Async Lead Job Regression Suite
+  try {
+    const res = await runAsyncLeadJobRegressionTests();
+    totalPassed += res.passed;
+    totalFailed += res.failed;
+  } catch (err) {
+    console.error('Async Lead Job Regression suite crashed:', err);
     totalFailed++;
   }
 

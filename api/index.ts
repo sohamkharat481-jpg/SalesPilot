@@ -1,5 +1,8 @@
 // @ts-ignore
-import { app, serverInitPromise } from '../dist/server.cjs';
+import * as serverBundle from '../dist/server.cjs';
+
+const app = (serverBundle as any)?.app || (serverBundle as any)?.default?.app;
+const serverInitPromise = (serverBundle as any)?.serverInitPromise;
 
 export default async function handler(req: any, res: any) {
   // CORS & Preflight OPTIONS handler
@@ -38,5 +41,33 @@ export default async function handler(req: any, res: any) {
     req.url = req.headers['x-matched-path'];
   }
 
-  return app(req, res);
+  return new Promise((resolve) => {
+    res.on('finish', resolve);
+    res.on('close', resolve);
+    try {
+      if (typeof app === 'function') {
+        app(req, res, (err: any) => {
+          if (err) {
+            console.error('[SERVERLESS EXPRESS ERROR]', err);
+            if (!res.headersSent) {
+              res.status(500).json({ success: false, error: err?.message || 'Server error', code: 'SERVER_ERROR' });
+            }
+          }
+          resolve(undefined);
+        });
+      } else {
+        console.error('[SERVERLESS ERROR] app is not an executable function:', typeof app);
+        if (!res.headersSent) {
+          res.status(500).json({ success: false, error: 'Server initialization error', code: 'SERVER_INIT_FAILED' });
+        }
+        resolve(undefined);
+      }
+    } catch (unhandledErr: any) {
+      console.error('[SERVERLESS UNHANDLED ERROR]', unhandledErr);
+      if (!res.headersSent) {
+        res.status(500).json({ success: false, error: unhandledErr?.message || 'Server execution failed', code: 'SERVER_ERROR' });
+      }
+      resolve(undefined);
+    }
+  });
 }

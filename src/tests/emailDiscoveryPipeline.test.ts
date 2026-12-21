@@ -579,9 +579,9 @@ export async function runEmailDiscoveryPipelineTests(): Promise<{ passed: number
 
       const finished = await worker.processJob('job_test_email_pipeline', 'org_test');
       assert.strictEqual(finished?.status, 'COMPLETED');
-      assert.strictEqual(savedLeads.length, 1, 'Expected only lead with discovered email to be saved');
-      assert.strictEqual(finished?.created, 1);
-      assert.strictEqual(finished?.skipped, 1);
+      assert.strictEqual(savedLeads.length, 2, 'Expected both valid businesses to be saved in CRM');
+      assert.strictEqual(finished?.created, 2);
+      assert.strictEqual(finished?.skipped, 0);
 
       const apex = savedLeads.find((l) => l.company === 'Apex Valves Pvt Ltd')!;
       assert(apex, 'Expected Apex Valves Pvt Ltd to be saved');
@@ -590,12 +590,19 @@ export async function runEmailDiscoveryPipelineTests(): Promise<{ passed: number
       assert.strictEqual(apex.emailSource, 'WEBSITE_CRAWLER');
 
       const silentSaved = savedLeads.find((l) => l.company === 'Silent Forgings');
-      assert.strictEqual(silentSaved, undefined, 'Silent Forgings (EMAIL_NOT_FOUND) must NOT be saved as an active lead');
+      assert(silentSaved, 'Silent Forgings must be saved as a valid business record');
+      assert.strictEqual(silentSaved.email, '');
+      assert.strictEqual(silentSaved.emailStatus, 'EMAIL_NOT_FOUND', 'Silent Forgings must be saved with EMAIL_NOT_FOUND');
+      assert.strictEqual(silentSaved.emailSource, 'NONE');
 
-      assert(Array.isArray(finished?.providerDiagnostics) && finished!.providerDiagnostics!.length === 8);
+      assert(Array.isArray(finished?.providerDiagnostics) && finished!.providerDiagnostics!.length >= 8);
       const crawlerDiag = finished!.providerDiagnostics!.find((d: any) => d.providerId === 'website-crawler');
+      assert(crawlerDiag, 'website-crawler diagnostic entry must exist');
       assert.strictEqual(crawlerDiag.leadsProcessed, 2);
       assert.strictEqual(crawlerDiag.emailsDiscovered, 1);
+      const filterDiag = finished!.providerDiagnostics!.find((d: any) => d.type === 'FILTER_DIAGNOSTICS');
+      assert(filterDiag, 'FILTER_DIAGNOSTICS entry must be present');
+      assert.strictEqual(filterDiag.crmLeadsCreated, 2);
 
       // OutreachWorker must still refuse sending to any pre-existing EMAIL_NOT_FOUND lead
       const legacySilentLead: Lead = {
