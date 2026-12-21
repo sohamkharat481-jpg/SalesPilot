@@ -191,16 +191,17 @@ export async function runEmailAvailabilityFilterTests(): Promise<{ passed: numbe
 
       const finished = await worker.processJob('job_email_status_matrix', 'org_filter_matrix');
       assert.strictEqual(finished?.status, 'COMPLETED');
-      assert.strictEqual(savedLeads.length, 2, 'Only VERIFIED and UNVERIFIED leads should be saved');
-      assert.strictEqual(finished?.created, 2);
-      assert.strictEqual(finished?.skipped, 2);
+      assert.strictEqual(savedLeads.length, 4, 'All valid business leads should be saved to CRM');
+      assert.strictEqual(finished?.created, 4);
 
       const verified = savedLeads.find((l) => l.company === 'Verified Corp');
       const unverified = savedLeads.find((l) => l.company === 'Unverified Corp');
+      const noEmail = savedLeads.find((l) => l.company === 'NoEmail Corp');
+      const invalidEmail = savedLeads.find((l) => l.company === 'InvalidEmail Corp');
       assert(verified && verified.emailStatus === 'VERIFIED' && verified.email === 'founder@verifiedcorp.io');
       assert(unverified && unverified.emailStatus === 'UNVERIFIED' && unverified.email === 'hello@unverifiedcorp.io');
-      assert.strictEqual(savedLeads.find((l) => l.company === 'NoEmail Corp'), undefined);
-      assert.strictEqual(savedLeads.find((l) => l.company === 'InvalidEmail Corp'), undefined);
+      assert(noEmail && noEmail.emailStatus === 'EMAIL_NOT_FOUND' && noEmail.email === '');
+      assert(invalidEmail && invalidEmail.emailStatus === 'EMAIL_NOT_FOUND' && invalidEmail.email === '');
     });
   });
 
@@ -338,9 +339,9 @@ export async function runEmailAvailabilityFilterTests(): Promise<{ passed: numbe
 
       const finished = await worker.processJob('job_discovery_timeout', 'org_timeout');
       assert.strictEqual(finished?.status, 'COMPLETED');
-      assert.strictEqual(savedLeads.length, 0, 'Timed-out discovery must NOT save guessed/empty email lead');
-      assert.strictEqual(finished?.created, 0);
-      assert.strictEqual(finished?.skipped, 1);
+      assert.strictEqual(savedLeads.length, 1, 'Valid business lead saved with EMAIL_NOT_FOUND even when discovery times out');
+      assert.strictEqual(savedLeads[0].emailStatus, 'EMAIL_NOT_FOUND');
+      assert.strictEqual(finished?.created, 1);
     });
   });
 
@@ -733,8 +734,8 @@ export async function runEmailAvailabilityFilterTests(): Promise<{ passed: numbe
     // Verify WorkflowRunner CREATE_LEAD refuses email-less lead creation
     const db = LocalDB.getInstance();
     const origLeads = [...db.db.leads];
-    const origWorkflows = [...db.db.workflows];
-    const origRuns = [...db.db.workflowRuns];
+    const origWorkflows = [...(db.db.workflows || [])];
+    const origRuns = [...(db.db.workflowRuns || [])];
     try {
       const wf: any = {
         id: 'wf_email_filter',

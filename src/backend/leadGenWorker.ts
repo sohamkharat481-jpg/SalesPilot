@@ -185,13 +185,15 @@ export class LeadGenWorker {
       });
 
       const candidates: any[] = [];
+      const gatheredCompanies = new Set<string>();
+      const gatheredWebsites = new Set<string>();
       const addCandidate = (cand: any): boolean => {
         const normCompany = normalizeString(cand.company);
         const normWebsite = normalizeString(cand.website);
-        if (normCompany && seenCompanies.has(normCompany)) return false;
-        if (normWebsite && seenWebsites.has(normWebsite)) return false;
-        if (normCompany) seenCompanies.add(normCompany);
-        if (normWebsite) seenWebsites.add(normWebsite);
+        if (normCompany && (seenCompanies.has(normCompany) || gatheredCompanies.has(normCompany))) return false;
+        if (normWebsite && (seenWebsites.has(normWebsite) || gatheredWebsites.has(normWebsite))) return false;
+        if (normCompany) gatheredCompanies.add(normCompany);
+        if (normWebsite) gatheredWebsites.add(normWebsite);
         candidates.push(cand);
         return true;
       };
@@ -375,6 +377,18 @@ export class LeadGenWorker {
       let skippedCount = Number(claimedJob.skipped) || 0;
       let processedCount = Number(claimedJob.processed) || 0;
 
+      const candidatesRetrieved = candidates.length;
+      let candidatesNormalized = 0;
+      let emailsDiscovered = 0;
+      let verifiedEmails = 0;
+      let unverifiedEmails = 0;
+      let missingEmails = 0;
+      let invalidRecords = 0;
+      let duplicates = 0;
+      let recordsRejected = 0;
+      let crmLeadsCreated = 0;
+      const candidateAuditLog: any[] = [];
+
       const candidatesToProcess = candidates;
       const totalToProcess = candidatesToProcess.length;
 
@@ -382,9 +396,13 @@ export class LeadGenWorker {
         const cand = candidatesToProcess[i];
         processedCount++;
 
-        // 1. Reject generic / non-identifying company names
+        // 1. Reject generic / non-identifying company names with explicit rejection reason
         if (!cand.company || isGenericCompanyName(cand.company)) {
-          console.log(`[LEAD WORKER] Candidate discarded: generic or missing company name "${cand.company || 'Unnamed'}"`);
+          const reason = `Rejected: generic or missing company name "${cand.company || 'Unnamed'}"`;
+          console.log(`[LEAD WORKER] ${reason}`);
+          invalidRecords++;
+          recordsRejected++;
+          candidateAuditLog.push({ company: cand.company || 'Unnamed', website: cand.website || '', action: 'REJECTED', reason });
           skippedCount++;
           await this.context.updateJob(jobId, {
             processed: processedCount,
@@ -394,7 +412,7 @@ export class LeadGenWorker {
           continue;
         }
 
-        // 2. Website resolution via Serper (if configured) & strict validation (NO company.com placeholder synthesis)
+        // 2. Website resolution via Serper & strict validation
         if ((!cand.website || typeof cand.website !== 'string' || !cand.website.trim()) && serperKey) {
           const resolvedSite = await findOfficialWebsite(cand.company, serperKey);
           if (resolvedSite) {
@@ -402,7 +420,11 @@ export class LeadGenWorker {
           }
         }
         if (!cand.website || typeof cand.website !== 'string' || !cand.website.trim()) {
-          console.log(`[LEAD WORKER] Candidate "${cand.company}" discarded: missing website URL`);
+          const reason = `Rejected: missing official website URL for "${cand.company}"`;
+          console.log(`[LEAD WORKER] ${reason}`);
+          invalidRecords++;
+          recordsRejected++;
+          candidateAuditLog.push({ company: cand.company, website: '', action: 'REJECTED', reason });
           skippedCount++;
           await this.context.updateJob(jobId, {
             processed: processedCount,
@@ -414,7 +436,11 @@ export class LeadGenWorker {
 
         const valResult = await validateWebsite(cand.website);
         if (!valResult.isValid || !valResult.domain) {
-          console.log(`[LEAD WORKER] Candidate "${cand.company}" discarded: website validation failed (${valResult.reason})`);
+          const reason = `Rejected: website validation failed for "${cand.company}" (${valResult.reason})`;
+          console.log(`[LEAD WORKER] ${reason}`);
+          invalidRecords++;
+          recordsRejected++;
+          candidateAuditLog.push({ company: cand.company, website: cand.website, action: 'REJECTED', reason });
           skippedCount++;
           await this.context.updateJob(jobId, {
             processed: processedCount,
@@ -424,9 +450,36 @@ export class LeadGenWorker {
           continue;
         }
 
+        candidatesNormalized++;
         const companyClean = cand.company.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
 
-        // 3. Multi-provider Email Discovery & Verification (Website Crawler -> Hunter -> Apollo -> PDL -> Clearbit -> Serper)
+        // 3. Deduplication check against tenant records
+        const normCompany = normalizeString(cand.company);
+        const normWebsite = normalizeString(cand.website);
+        if (normCompany && seenCompanies.has(normCompany)) {
+          const reason = `Rejected: duplicate company record "${cand.company}"`;
+          console.log(`[LEAD WORKER] ${reason}`);
+          duplicates++;
+          recordsRejected++;
+          candidateAuditLog.push({ company: cand.company, website: cand.website, action: 'REJECTED', reason });
+          skippedCount++;
+          await this.context.updateJob(jobId, { processed: processedCount, skipped: skippedCount, updatedAt: new Date().toISOString() }, organizationId);
+          continue;
+        }
+        if (normWebsite && seenWebsites.has(normWebsite)) {
+          const reason = `Rejected: duplicate website domain "${cand.website}"`;
+          console.log(`[LEAD WORKER] ${reason}`);
+          duplicates++;
+          recordsRejected++;
+          candidateAuditLog.push({ company: cand.company, website: cand.website, action: 'REJECTED', reason });
+          skippedCount++;
+          await this.context.updateJob(jobId, { processed: processedCount, skipped: skippedCount, updatedAt: new Date().toISOString() }, organizationId);
+          continue;
+        }
+        seenCompanies.add(normCompany);
+        seenWebsites.add(normWebsite);
+
+        // 4. Multi-provider Email Discovery & Verification
         let discovery: Awaited<ReturnType<typeof discoverAndVerifyLeadEmail>>;
         try {
           discovery = await discoverAndVerifyLeadEmail({
@@ -437,13 +490,7 @@ export class LeadGenWorker {
             existingEmail: cand.email || undefined,
             existingEmailSource: cand.emailSource || cand.source,
             existingEmailVerified: cand.emailStatus === 'VERIFIED' && isUsableEmailFormat(cand.email),
-            keys: {
-              hunterKey,
-              apolloKey,
-              pdlKey,
-              clearbitKey,
-              serperKey,
-            },
+            keys: { hunterKey, apolloKey, pdlKey, clearbitKey, serperKey },
             diagnostics: runDiagnostics,
           });
         } catch (discErr: any) {
@@ -463,28 +510,25 @@ export class LeadGenWorker {
         const verificationProvider = discovery.verificationProvider;
         const emailVerifiedAt = discovery.emailVerifiedAt;
 
-        if (!isGeneratedLeadEmailEligible(email, emailStatus)) {
-          console.log(`[LEAD WORKER] Candidate "${cand.company}" excluded: no usable email found (status: ${emailStatus || 'MISSING'}, source: ${emailSource})`);
-          skippedCount++;
-          await this.context.updateJob(jobId, {
-            processed: processedCount,
-            skipped: skippedCount,
-            updatedAt: new Date().toISOString()
-          }, organizationId);
-          continue;
-        }
+        if (email && isUsableEmailFormat(email)) {
+          emailsDiscovered++;
+          if (emailStatus === 'VERIFIED') verifiedEmails++;
+          else if (emailStatus === 'UNVERIFIED' || emailStatus === 'RISKY') unverifiedEmails++;
 
-        if (seenEmails.has(normalizeString(email))) {
-          console.log(`[LEAD WORKER] Candidate "${cand.company}" discarded: duplicate email "${email}"`);
-          skippedCount++;
-          await this.context.updateJob(jobId, {
-            processed: processedCount,
-            skipped: skippedCount,
-            updatedAt: new Date().toISOString()
-          }, organizationId);
-          continue;
+          if (seenEmails.has(normalizeString(email))) {
+            const reason = `Rejected: duplicate email address "${email}"`;
+            console.log(`[LEAD WORKER] ${reason}`);
+            duplicates++;
+            recordsRejected++;
+            candidateAuditLog.push({ company: cand.company, website: cand.website, email, action: 'REJECTED', reason });
+            skippedCount++;
+            await this.context.updateJob(jobId, { processed: processedCount, skipped: skippedCount, updatedAt: new Date().toISOString() }, organizationId);
+            continue;
+          }
+          seenEmails.add(normalizeString(email));
+        } else {
+          missingEmails++;
         }
-        seenEmails.add(normalizeString(email));
 
         const leadScoreResult = calculateLeadScore({
           company: cand.company,
@@ -500,15 +544,18 @@ export class LeadGenWorker {
         const newLeadId = `lead_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
         const noteItem: LeadNote = {
           id: `note_${Date.now()}`,
-          text: `Sourced asynchronously via background job ${jobId}. Provider: ${cand.source}. Email Status: ${emailStatus} (${emailSource}). Sourcing query: "${query}".`,
+          text: `Sourced asynchronously via background job ${jobId}. Provider: ${cand.source}. Email Status: ${email && isUsableEmailFormat(email) ? emailStatus : 'EMAIL_NOT_FOUND'}. Sourcing query: "${query}".`,
           createdAt: new Date().toISOString()
         };
         const timelineItem: LeadTimelineEvent = {
           id: `time_${Date.now()}`,
           event: 'Lead Sourced Asynchronously',
-          details: `Generated via background worker job ${jobId}. Email: ${email || 'EMAIL_NOT_FOUND'} [${emailStatus} via ${emailSource}].`,
+          details: `Generated via background worker job ${jobId}. Email: ${email && isUsableEmailFormat(email) ? email : 'EMAIL_NOT_FOUND'} [${email && isUsableEmailFormat(email) ? emailStatus : 'EMAIL_NOT_FOUND'}].`,
           createdAt: new Date().toISOString()
         };
+
+        const effectiveEmail = email && isUsableEmailFormat(email) ? email : '';
+        const effectiveEmailStatus = email && isUsableEmailFormat(email) ? emailStatus : 'EMAIL_NOT_FOUND';
 
         const leadRecord: Lead & { organizationId: string; userId?: string; assignedToId?: string; isShared?: boolean } = {
           id: newLeadId,
@@ -520,11 +567,11 @@ export class LeadGenWorker {
           firstName: cand.firstName || discovery.contactFirstName || '',
           lastName: cand.lastName || discovery.contactLastName || '',
           title: cand.title || discovery.contactTitle || '',
-          email,
-          emailStatus,
-          emailSource,
-          verificationProvider,
-          emailVerifiedAt,
+          email: effectiveEmail,
+          emailStatus: effectiveEmailStatus,
+          emailSource: effectiveEmail ? emailSource : 'NONE',
+          verificationProvider: effectiveEmail ? verificationProvider : undefined,
+          emailVerifiedAt: effectiveEmail ? emailVerifiedAt : undefined,
           phone: cand.phone || '',
           company: cand.company,
           status: 'NEW',
@@ -553,15 +600,22 @@ export class LeadGenWorker {
         try {
           const inserted = await this.context.insertLead(leadRecord);
           createdCount++;
-          if (this.context.triggerOutreachAutomation && inserted.id) {
+          crmLeadsCreated++;
+          candidateAuditLog.push({
+            company: cand.company,
+            website: cand.website,
+            email: effectiveEmail || 'NONE',
+            emailStatus: effectiveEmailStatus,
+            action: 'SAVED',
+            reason: effectiveEmail ? `Saved with ${effectiveEmailStatus} email` : 'Valid business lead saved with EMAIL_NOT_FOUND'
+          });
+
+          // Trigger outreach automation only if email is active/eligible
+          if (this.context.triggerOutreachAutomation && inserted.id && effectiveEmail && isGeneratedLeadEmailEligible(effectiveEmail, effectiveEmailStatus)) {
             this.context.triggerOutreachAutomation(inserted.id);
           }
         } catch (insErr: any) {
-          if (insErr?.code === '23505' || String(insErr?.message).includes('duplicate')) {
-            console.log(`[LEAD WORKER] Concurrent duplicate caught by database constraint for company "${cand.company}". Skipping.`);
-          } else {
-            console.error(`[LEAD WORKER] Failed to insert lead for company "${cand.company}":`, insErr);
-          }
+          console.error(`[LEAD WORKER] Failed to insert lead for company "${cand.company}":`, insErr);
           skippedCount++;
         }
 
@@ -579,8 +633,8 @@ export class LeadGenWorker {
       globalProviderDiagnostics.mergeFrom(runDiagnostics);
       const diagnosticsSnapshot = runDiagnostics.getSnapshot();
 
-      // 6. Transition state to COMPLETED
-      console.log(`[LEAD WORKER] Job ${jobId} finished. Created: ${createdCount}/${totalWanted}, Skipped: ${skippedCount}, Processed: ${processedCount}.`);
+      // 6. Transition state to COMPLETED with filtering diagnostics summary
+      console.log(`[LEAD WORKER] Job ${jobId} finished. Created: ${createdCount}/${totalWanted}, Processed: ${processedCount}, CRM Leads Created: ${crmLeadsCreated}, Records Rejected: ${recordsRejected}.`);
 
       await this.context.updateJob(jobId, {
         status: 'COMPLETED',
@@ -588,7 +642,23 @@ export class LeadGenWorker {
         processed: processedCount,
         created: createdCount,
         skipped: skippedCount,
-        providerDiagnostics: diagnosticsSnapshot,
+        providerDiagnostics: [
+          ...diagnosticsSnapshot,
+          {
+            type: 'FILTER_DIAGNOSTICS',
+            candidatesRetrieved,
+            candidatesNormalized,
+            emailsDiscovered,
+            verifiedEmails,
+            unverifiedEmails,
+            missingEmails,
+            invalidRecords,
+            duplicates,
+            recordsRejected,
+            crmLeadsCreated,
+            candidateAuditLog
+          }
+        ],
         errorMessage: null,
         updatedAt: new Date().toISOString()
       }, organizationId);
