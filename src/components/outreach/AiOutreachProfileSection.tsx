@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   Sparkles, Building2, Target, CheckCircle2, AlertCircle, 
   Save, RefreshCw, Layers, MessageSquare, Briefcase, Zap, 
-  ShieldCheck, HelpCircle, ArrowRight
+  ShieldCheck, HelpCircle, ArrowRight, User
 } from 'lucide-react';
 import { AiOutreachProfile } from '../../types';
 import { getDefaultAiOutreachProfile } from '../../services/outreachProfileService';
@@ -225,6 +225,89 @@ export function AiOutreachProfileSection({ onProfileUpdated }: AiOutreachProfile
             onChange={(e) => setProfile({ ...profile, businessDescription: e.target.value })}
             className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 leading-relaxed"
           />
+        </div>
+
+        {/* Section: Sender Identity & Email Signature */}
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-4">
+          <div className="flex items-center gap-2">
+            <User className="w-4 h-4 text-blue-500" />
+            <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+              Sender Identity & Email Signature
+            </h4>
+          </div>
+          <p className="text-[11px] text-slate-500 -mt-2">
+            Configures who sends and signs cold emails. Dynamic signatures and the From header use these settings instead of hardcoded founder names.
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                Sender Display Name
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Alex Rivera"
+                value={profile.senderDisplayName || ''}
+                onChange={(e) => setProfile({ ...profile, senderDisplayName: e.target.value })}
+                className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                Sender Job Title
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Head of Outbound Growth"
+                value={profile.senderJobTitle || ''}
+                onChange={(e) => setProfile({ ...profile, senderJobTitle: e.target.value })}
+                className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                Company Website
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. https://salespilot.io"
+                value={profile.website || ''}
+                onChange={(e) => setProfile({ ...profile, website: e.target.value })}
+                className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                Custom Email Signature <span className="text-[10px] text-slate-400 font-normal">(Optional — resolved by {'{{Signature}}'})</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  const name = profile.senderDisplayName || user?.fullName || 'Sales Representative';
+                  const title = profile.senderJobTitle || 'Account Executive';
+                  const comp = profile.businessName || organization?.name || 'SalesPilot';
+                  const site = profile.website || '';
+                  const generated = `${name}\n${title} | ${comp}${site ? `\n${site}` : ''}`;
+                  setProfile({ ...profile, signature: generated });
+                }}
+                className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer font-medium"
+              >
+                Auto-generate clean signature
+              </button>
+            </div>
+            <textarea
+              rows={3}
+              placeholder={`Alex Rivera\nHead of Outbound | SalesPilot\nhttps://salespilot.io`}
+              value={profile.signature || ''}
+              onChange={(e) => setProfile({ ...profile, signature: e.target.value })}
+              className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 leading-relaxed"
+            />
+          </div>
         </div>
 
         {/* Section 2: Value Proposition, Differentiators & Offer */}

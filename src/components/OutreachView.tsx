@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   TrendingUp, Mail, Linkedin, MessageSquare, Plus, CheckCircle, 
   Clock, AlertCircle, RefreshCw, Send, HelpCircle, ArrowRight,
-  Sparkles, Calendar, Heart, Shield, Library, History, LayoutDashboard
+  Sparkles, Calendar, Heart, Shield, Library, History, LayoutDashboard, X
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useAuth } from '../authentication/AuthContext';
@@ -20,9 +20,10 @@ import { TestEmailModal } from './outreach/TestEmailModal';
 
 interface OutreachViewProps {
   initialCampaigns?: any[];
+  onCampaignDeleted?: (id: string) => void;
 }
 
-export function OutreachView({ initialCampaigns }: OutreachViewProps = {}) {
+export function OutreachView({ initialCampaigns, onCampaignDeleted }: OutreachViewProps = {}) {
   const { user, organization } = useAuth();
   const [activeSubTab, setActiveSubTab] = useState<string>('dashboard'); // dashboard, creator, personalizer, approver, analyzer, templates, history
   const [campaigns, setCampaigns] = useState<any[]>(initialCampaigns && initialCampaigns.length > 0 ? initialCampaigns : []);
@@ -50,13 +51,28 @@ export function OutreachView({ initialCampaigns }: OutreachViewProps = {}) {
   // Controlled Test Outreach Modal state
   const [isTestEmailModalOpen, setIsTestEmailModalOpen] = useState(false);
 
-  // Synchronize campaigns when initialCampaigns prop updates from App.tsx
+  // Campaign deletion state (prevents duplicate deletes & shows toast notifications)
+  const [deletingCampaignId, setDeletingCampaignId] = useState<string | null>(null);
+  const deletedCampaignIdsRef = useRef<Set<string>>(new Set());
+  const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  const showNotification = (type: 'success' | 'error', message: string) => {
+    setNotification({ type, message });
+    if (type === 'success') {
+      setTimeout(() => {
+        setNotification(prev => (prev?.message === message ? null : prev));
+      }, 4500);
+    }
+  };
+
+  // Synchronize campaigns when initialCampaigns prop updates from App.tsx (excluding locally deleted campaigns)
   useEffect(() => {
     if (initialCampaigns && initialCampaigns.length > 0) {
       setCampaigns(prev => {
-        if (!prev || prev.length === 0) return initialCampaigns;
+        const filteredIncoming = initialCampaigns.filter(c => !deletedCampaignIdsRef.current.has(c.id || c.campaignId));
+        if (!prev || prev.length === 0) return filteredIncoming;
         const map = new Map(prev.map(c => [c.id || c.campaignId, c]));
-        initialCampaigns.forEach(c => {
+        filteredIncoming.forEach(c => {
           const cid = c.id || c.campaignId;
           if (!map.has(cid)) map.set(cid, c);
         });
@@ -223,24 +239,50 @@ export function OutreachView({ initialCampaigns }: OutreachViewProps = {}) {
     setActiveSubTab('dashboard');
   };
 
-  const handleDeleteCampaign = async (id: string) => {
+  const handleDeleteCampaign = async (id: string): Promise<boolean> => {
+    if (!id || deletingCampaignId === id) return false;
+    setDeletingCampaignId(id);
+
     try {
       const token = localStorage.getItem('salespilot_token') || localStorage.getItem('salespilot_session_token');
-      const headers: Record<string, string> = {};
+      const storedOrg = localStorage.getItem('salespilot_org');
+      let orgId = organization?.id || user?.organizationId || '';
+      if (!orgId && storedOrg) {
+        try {
+          const parsed = JSON.parse(storedOrg);
+          if (parsed?.id) orgId = parsed.id;
+        } catch {
+          // ignore
+        }
+      }
+
+      const headers: Record<string, string> = {
+        Accept: 'application/json'
+      };
       if (token) headers['Authorization'] = `Bearer ${token}`;
+      if (orgId) headers['x-organization-id'] = orgId;
 
       const res = await fetch(`/api/v1/outreach/campaigns/${id}`, {
         method: 'DELETE',
         headers
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(data.error || 'Failed to delete campaign.');
-        return;
+        showNotification('error', data?.error || 'Failed to delete campaign. Please try again.');
+        return false;
       }
-      setCampaigns(prev => prev.filter(c => c.id !== id));
+
+      deletedCampaignIdsRef.current.add(id);
+      setCampaigns(prev => prev.filter(c => (c.id || c.campaignId) !== id));
+      onCampaignDeleted?.(id);
+      showNotification('success', data?.message || 'Campaign deleted successfully.');
+      return true;
     } catch (err) {
       console.error('Error deleting campaign:', err);
+      showNotification('error', 'Network error while deleting campaign. Your campaign was not removed.');
+      return false;
+    } finally {
+      setDeletingCampaignId(prev => (prev === id ? null : prev));
     }
   };
 
@@ -406,6 +448,35 @@ export function OutreachView({ initialCampaigns }: OutreachViewProps = {}) {
         })}
       </div>
 
+      {/* Inline Success / Failure Notification Banner */}
+      {notification && (
+        <div
+          role="status"
+          className={`flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-xs font-medium shadow-sm ${
+            notification.type === 'success'
+              ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-200'
+              : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {notification.type === 'success' ? (
+              <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+            )}
+            <span>{notification.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNotification(null)}
+            className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+            aria-label="Dismiss notification"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Render Subcomponents dynamically based on selection */}
       <div className="pt-2">
         {loading ? (
@@ -421,6 +492,7 @@ export function OutreachView({ initialCampaigns }: OutreachViewProps = {}) {
                 onToggleStatus={handleToggleCampaignStatus}
                 onCreateNewClick={() => setActiveSubTab('creator')}
                 onDeleteCampaign={handleDeleteCampaign}
+                deletingCampaignId={deletingCampaignId}
                 diagnostic={runtimeDiagnostic}
               />
             )}
@@ -437,7 +509,7 @@ export function OutreachView({ initialCampaigns }: OutreachViewProps = {}) {
                 onQueueApprovedMessage={handleQueueApprovedMessage}
                 onSaveAsTemplate={(tpl) => {
                   handleAddNewCustomTemplate(tpl);
-                  alert('Outbound template saved to vault!');
+                  showNotification('success', 'Outbound template saved to vault!');
                 }}
               />
             )}

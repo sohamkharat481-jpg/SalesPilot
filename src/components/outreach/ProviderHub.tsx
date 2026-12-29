@@ -427,7 +427,7 @@ export function ProviderHub() {
     "phone": "+919876543210"
   },
   "payload": {
-    "body": "Hi {first_name}, Soham from SalesPilot here. Are you open next week?"
+    "body": "Hi {{FirstName}}, {{SenderFirstName}} from {{SenderCompany}} here. Are you open next week?"
   },
   "callback_url": "https://salespilot.co/api/v1/outreach/delivery-receipt"
 }`}

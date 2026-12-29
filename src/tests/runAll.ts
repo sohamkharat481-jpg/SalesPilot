@@ -35,6 +35,8 @@ import { runOutreachSchedulingUpgradeTestSuite } from './outreachSchedulingUpgra
 import { runRecipientValidationIncidentTestSuite } from './recipientValidationIncident.test';
 import { runAsyncLeadJobRegressionTests } from './asyncLeadJobRegression.test';
 import { runDashboardBootResilienceTests } from './dashboardBootResilience.test';
+import { runEmailPersonalizationAndSenderIdentityTestSuite } from './emailPersonalizationAndSenderIdentity.test';
+import { runCampaignDeletionTestSuite } from './campaignDeletion.test';
 
 async function runAllTests() {
   console.log('==================================================');
@@ -374,6 +376,16 @@ async function runAllTests() {
     totalFailed++;
   }
 
+  // 36. Email Personalization & Sender Identity Regression Suite
+  try {
+    const res = await runEmailPersonalizationAndSenderIdentityTestSuite();
+    totalPassed += res.passed;
+    totalFailed += res.failed;
+  } catch (err) {
+    console.error('Email Personalization & Sender Identity test suite crashed:', err);
+    totalFailed++;
+  }
+
   // 33. Recipient Validation & Incident Regression Suite
   try {
     const res = await runRecipientValidationIncidentTestSuite();
@@ -401,6 +413,16 @@ async function runAllTests() {
     totalFailed += res.failed;
   } catch (err) {
     console.error('Dashboard Boot Resilience suite crashed:', err);
+    totalFailed++;
+  }
+
+  // 37. Campaign Deletion, Queue Cancellation & Worker Safety Suite
+  try {
+    const res = await runCampaignDeletionTestSuite();
+    totalPassed += res.passed;
+    totalFailed += res.failed;
+  } catch (err) {
+    console.error('Campaign Deletion & Worker Safety suite crashed:', err);
     totalFailed++;
   }
 

@@ -13,7 +13,9 @@ import {
 } from '../../lib/outreachTargeting';
 import { 
   renderPersonalizedCopy, 
-  hasUnresolvedRequiredPlaceholders 
+  hasUnresolvedRequiredPlaceholders,
+  normalizePlaceholders,
+  SenderProfileContext
 } from '../../lib/outreachPersonalization';
 import { 
   SUPPORTED_TIMEZONES, 
@@ -27,6 +29,7 @@ import {
   RecipientMatchEvaluation 
 } from '../../lib/recipientValidation';
 import { Lead } from '../../types';
+import { useAuth } from '../../authentication/AuthContext';
 
 interface CampaignCreatorProps {
   onSaveCampaign: (campaign: any) => void;
@@ -34,11 +37,55 @@ interface CampaignCreatorProps {
 }
 
 export function CampaignCreator({ onSaveCampaign, onCancel }: CampaignCreatorProps) {
+  const { user, organization } = useAuth();
+
   // Campaign Core Info
   const [name, setName] = useState('');
   const [dailyLimit, setDailyLimit] = useState(20);
   const [priority, setPriority] = useState('MEDIUM');
   const [channels, setChannels] = useState<string[]>(['email']);
+
+  // Sender Identity Profile State
+  const [senderProfile, setSenderProfile] = useState<SenderProfileContext | null>(null);
+
+  useEffect(() => {
+    const fetchSender = async () => {
+      try {
+        const token = localStorage.getItem('salespilot_token') || localStorage.getItem('salespilot_session_token');
+        const headers: Record<string, string> = {};
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        if (organization?.id || user?.organizationId) headers['x-organization-id'] = organization?.id || user?.organizationId || '';
+        const res = await fetch('/api/v1/outreach/profile', { headers });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.profile) {
+            setSenderProfile({
+              senderDisplayName: data.profile.senderDisplayName || user?.fullName || organization?.name || 'Sales Representative',
+              senderJobTitle: data.profile.senderJobTitle || 'Sales Representative',
+              businessName: data.profile.businessName || organization?.name || user?.companyName || 'SalesPilot',
+              website: data.profile.website || '',
+              signature: data.profile.signature || '',
+              senderEmail: data.profile.senderEmail || user?.email || ''
+            });
+          }
+        }
+      } catch {
+        // ignore
+      }
+    };
+    fetchSender();
+  }, [organization?.id, user]);
+
+  const effectiveSender = useMemo<SenderProfileContext>(() => {
+    return senderProfile || {
+      senderDisplayName: user?.fullName || organization?.name || 'Sales Representative',
+      senderJobTitle: 'Sales Representative',
+      businessName: organization?.name || user?.companyName || 'SalesPilot',
+      website: '',
+      signature: '',
+      senderEmail: user?.email || ''
+    };
+  }, [senderProfile, user, organization]);
 
   // Scheduling State
   const [scheduleType, setScheduleType] = useState<'IMMEDIATE' | 'SCHEDULED'>('IMMEDIATE');
@@ -77,7 +124,7 @@ export function CampaignCreator({ onSaveCampaign, onCancel }: CampaignCreatorPro
       type: 'EMAIL', 
       delayDays: 0, 
       subject: 'Scaling Outbound Pipelines for {{Company}}', 
-      bodyTemplate: 'Hi {{FirstName}},\n\nI was reviewing {{Company}} and loved your market focus.\n\nQuick question: Are you open for a brief 5-minute chat regarding automated client acquisition pipelines for {{Company/Industry}}?\n\nBest,\nSoham | SalesPilot AI' 
+      bodyTemplate: 'Hi {{FirstName}},\n\nI was reviewing {{Company}} and loved your market focus.\n\nQuick question: Are you open for a brief 5-minute chat regarding automated client acquisition pipelines for {{Company/Industry}}?\n\nBest,\n{{Signature}}' 
     },
     { 
       id: '2', 
@@ -85,7 +132,7 @@ export function CampaignCreator({ onSaveCampaign, onCancel }: CampaignCreatorPro
       type: 'EMAIL', 
       delayDays: 2, 
       subject: 'Re: Scaling Outbound Pipelines for {{Company}}', 
-      bodyTemplate: 'Hi {{FirstName}},\n\nJust bumping this brief note. We helped similar {{Industry}} companies scale warm booked calls by 3x.\n\nWould love to share a 2-minute video overview if interested.\n\nBest,\nSoham' 
+      bodyTemplate: 'Hi {{FirstName}},\n\nJust bumping this brief note. We helped similar {{Industry}} companies scale warm booked calls by 3x.\n\nWould love to share a 2-minute video overview if interested.\n\nBest,\n{{SenderName}}' 
     },
     { 
       id: '3', 
@@ -93,7 +140,7 @@ export function CampaignCreator({ onSaveCampaign, onCancel }: CampaignCreatorPro
       type: 'EMAIL', 
       delayDays: 5, 
       subject: 'Case study: 14 Warm Meetings in 7 Days', 
-      bodyTemplate: 'Hi {{FirstName}},\n\nThought you might find this relevant—our latest SDR automation generated 14 warm decision-maker meetings in 7 days.\n\nOpen to reviewing the blueprint for {{Company}}?\n\nBest,\nSoham' 
+      bodyTemplate: 'Hi {{FirstName}},\n\nThought you might find this relevant—our latest SDR automation generated 14 warm decision-maker meetings in 7 days.\n\nOpen to reviewing the blueprint for {{Company}}?\n\nBest,\n{{SenderName}}' 
     }
   ]);
 
@@ -313,7 +360,7 @@ export function CampaignCreator({ onSaveCampaign, onCancel }: CampaignCreatorPro
       type: 'EMAIL',
       delayDays: nextNum === 2 ? 2 : nextNum === 3 ? 5 : 7,
       subject: `Follow-up #${nextNum} regarding {{Company}}`,
-      bodyTemplate: `Hi {{FirstName}},\n\nFollowing up regarding our outbound automation blueprint for {{Company}}.\n\nBest,\nSoham`
+      bodyTemplate: `Hi {{FirstName}},\n\nFollowing up regarding our outbound automation blueprint for {{Company}}.\n\nBest,\n{{SenderName}}`
     }]);
   };
 
@@ -397,13 +444,13 @@ export function CampaignCreator({ onSaveCampaign, onCancel }: CampaignCreatorPro
 
   const renderedSubjectResult = useMemo(() => {
     if (!currentStepForPreview) return { text: '', unresolvedPlaceholders: [], resolvedTokens: {}, isValid: true };
-    return renderPersonalizedCopy(currentStepForPreview.subject, previewLeadObj);
-  }, [currentStepForPreview, previewLeadObj]);
+    return renderPersonalizedCopy(currentStepForPreview.subject, previewLeadObj, { sender: effectiveSender });
+  }, [currentStepForPreview, previewLeadObj, effectiveSender]);
 
   const renderedBodyResult = useMemo(() => {
     if (!currentStepForPreview) return { text: '', unresolvedPlaceholders: [], resolvedTokens: {}, isValid: true };
-    return renderPersonalizedCopy(currentStepForPreview.bodyTemplate, previewLeadObj);
-  }, [currentStepForPreview, previewLeadObj]);
+    return renderPersonalizedCopy(currentStepForPreview.bodyTemplate, previewLeadObj, { sender: effectiveSender });
+  }, [currentStepForPreview, previewLeadObj, effectiveSender]);
 
   const hasUnresolvedPlaceholders = !renderedSubjectResult.isValid || !renderedBodyResult.isValid;
 
@@ -437,8 +484,14 @@ export function CampaignCreator({ onSaveCampaign, onCancel }: CampaignCreatorPro
       return;
     }
 
-    // Validate templates for unresolved raw tokens
-    for (const step of steps) {
+    // Normalize and validate templates for unresolved raw tokens
+    const normalizedSteps = steps.map(s => ({
+      ...s,
+      subject: normalizePlaceholders(s.subject),
+      bodyTemplate: normalizePlaceholders(s.bodyTemplate)
+    }));
+
+    for (const step of normalizedSteps) {
       if (hasUnresolvedRequiredPlaceholders(step.subject) || hasUnresolvedRequiredPlaceholders(step.bodyTemplate)) {
         setError(`Sequence Step ${step.stepNumber} contains unresolved raw placeholders. Please resolve or remove before launching.`);
         return;
@@ -482,7 +535,7 @@ export function CampaignCreator({ onSaveCampaign, onCancel }: CampaignCreatorPro
           timezone,
           targetIndustries: selectedIndustries,
           targetingFilters: currentFilters,
-          steps: steps.map(s => ({
+          steps: normalizedSteps.map(s => ({
             stepNumber: s.stepNumber,
             delayDays: s.delayDays,
             subjectTemplate: s.subject,

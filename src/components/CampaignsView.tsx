@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { 
   Plus, Play, Pause, Layers, Sparkles, Loader2, Mail, 
-  Linkedin, ArrowRight, Trash2, Edit3, Settings, Share2, PlusCircle 
+  Linkedin, ArrowRight, Trash2, Edit3, Settings, Share2, PlusCircle,
+  MoreVertical, AlertTriangle, X, CheckCircle, AlertCircle
 } from 'lucide-react';
 import { Campaign, SequenceStep, CampaignStatus, SequenceType } from '../types';
 
@@ -9,12 +10,17 @@ interface CampaignsViewProps {
   campaigns: Campaign[];
   onAddCampaign: (campaignData: Partial<Campaign>) => Promise<void>;
   onGenerateAISequence: (campaignName: string, targetAudience: string) => Promise<SequenceStep[]>;
+  onDeleteCampaign?: (id: string) => Promise<boolean | void> | void;
 }
 
-export function CampaignsView({ campaigns, onAddCampaign, onGenerateAISequence }: CampaignsViewProps) {
+export function CampaignsView({ campaigns, onAddCampaign, onGenerateAISequence, onDeleteCampaign }: CampaignsViewProps) {
   const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(campaigns[0]?.id || null);
   const [isCreatingCampaign, setIsCreatingCampaign] = useState(false);
   const [isGeneratingAI, setIsGeneratingAI] = useState(false);
+  const [pendingDeleteCampaign, setPendingDeleteCampaign] = useState<Campaign | null>(null);
+  const [deletingCampaignId, setDeletingCampaignId] = useState<string | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // New Campaign Form State
   const [campaignName, setCampaignName] = useState('');
@@ -49,7 +55,7 @@ export function CampaignsView({ campaigns, onAddCampaign, onGenerateAISequence }
       stepNumber: nextNum,
       type: newStepType,
       subject: newStepType === 'EMAIL' ? newStepSubject : undefined,
-      bodyTemplate: newStepBody || 'Hey {first_name},\n\nWould love to catch up.',
+      bodyTemplate: newStepBody || 'Hey {{FirstName}},\n\nWould love to catch up.\n\nBest,\n{{Signature}}',
       delayDays: newStepDelay
     };
 
@@ -98,6 +104,29 @@ export function CampaignsView({ campaigns, onAddCampaign, onGenerateAISequence }
           </button>
         </div>
 
+        {feedback && (
+          <div
+            role="status"
+            className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${
+              feedback.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-rose-50 border-rose-200 text-rose-800'
+            }`}
+          >
+            <span className="flex items-center gap-1.5">
+              {feedback.type === 'success' ? (
+                <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              ) : (
+                <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+              )}
+              {feedback.message}
+            </span>
+            <button type="button" onClick={() => setFeedback(null)} className="p-0.5 cursor-pointer" aria-label="Dismiss message">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         <div className="space-y-3">
           {campaigns.map((camp) => (
             <div 
@@ -119,13 +148,56 @@ export function CampaignsView({ campaigns, onAddCampaign, onGenerateAISequence }
                     Audience: <span className="text-slate-700 font-semibold">{camp.targetAudience}</span>
                   </span>
                 </div>
-                <span className={`text-[9px] font-mono px-2 py-0.5 rounded-md border ${
-                  camp.status === 'ACTIVE' 
-                    ? 'bg-blue-50 text-blue-700 border-blue-200 font-bold' 
-                    : 'bg-slate-100 text-slate-500 border-slate-200 font-bold'
-                }`}>
-                  {camp.status}
-                </span>
+                <div className="relative flex items-center gap-2">
+                  <span className={`text-[9px] font-mono px-2 py-0.5 rounded-md border ${
+                    camp.status === 'ACTIVE' 
+                      ? 'bg-blue-50 text-blue-700 border-blue-200 font-bold' 
+                      : 'bg-slate-100 text-slate-500 border-slate-200 font-bold'
+                  }`}>
+                    {camp.status}
+                  </span>
+                  {onDeleteCampaign && (
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpenMenuId(prev => prev === camp.id ? null : camp.id);
+                        }}
+                        className="p-1 text-slate-400 hover:text-slate-700 rounded transition cursor-pointer"
+                        title="Campaign Actions"
+                        aria-label={`Actions for ${camp.name}`}
+                      >
+                        <MoreVertical className="w-3.5 h-3.5" />
+                      </button>
+                      {openMenuId === camp.id && (
+                        <>
+                          <div
+                            className="fixed inset-0 z-20"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpenMenuId(null);
+                            }}
+                          />
+                          <div className="absolute right-0 mt-1 w-40 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenMenuId(null);
+                                setPendingDeleteCampaign(camp);
+                              }}
+                              disabled={deletingCampaignId === camp.id}
+                              className="w-full px-3 py-1.5 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" /> Delete Campaign
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Stats benchmarks */}
@@ -402,6 +474,97 @@ export function CampaignsView({ campaigns, onAddCampaign, onGenerateAISequence }
           )
         )}
       </div>
+      {/* Delete Campaign Confirmation Modal */}
+      {pendingDeleteCampaign && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="campaigns-view-delete-title"
+        >
+          <div className="bg-white border border-slate-200 rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div className="p-5 border-b border-slate-100 flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="p-2 bg-rose-50 text-rose-600 rounded-xl shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 id="campaigns-view-delete-title" className="text-sm font-bold text-slate-900">
+                    Delete Campaign
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Status: <span className="font-mono font-semibold text-slate-700">{pendingDeleteCampaign.status}</span>
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={deletingCampaignId === pendingDeleteCampaign.id}
+                onClick={() => setPendingDeleteCampaign(null)}
+                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3 text-xs text-slate-600">
+              <p>
+                Are you sure you want to delete <strong className="text-slate-900">"{pendingDeleteCampaign.name}"</strong>?
+              </p>
+              <ul className="space-y-1 bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px]">
+                <li>• Scheduled and pending outbound emails will be cancelled.</li>
+                <li>• Deleted campaigns cannot be restarted by background workers.</li>
+                <li>• CRM contacts, leads, and historical sent emails will be preserved.</li>
+              </ul>
+            </div>
+            <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={deletingCampaignId === pendingDeleteCampaign.id}
+                onClick={() => setPendingDeleteCampaign(null)}
+                className="px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingCampaignId === pendingDeleteCampaign.id}
+                onClick={async () => {
+                  if (!onDeleteCampaign) return;
+                  const target = pendingDeleteCampaign;
+                  setDeletingCampaignId(target.id);
+                  try {
+                    const result = await onDeleteCampaign(target.id);
+                    if (result !== false) {
+                      if (selectedCampaignId === target.id) {
+                        setSelectedCampaignId(null);
+                      }
+                      setFeedback({ type: 'success', message: `Campaign "${target.name}" deleted successfully.` });
+                      setPendingDeleteCampaign(null);
+                    } else {
+                      setFeedback({ type: 'error', message: `Failed to delete "${target.name}".` });
+                    }
+                  } catch (err: any) {
+                    setFeedback({ type: 'error', message: err?.message || `Failed to delete "${target.name}".` });
+                  } finally {
+                    setDeletingCampaignId(null);
+                  }
+                }}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                {deletingCampaignId === pendingDeleteCampaign.id ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> Deleting...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" /> Confirm Delete
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { 
   TrendingUp, Mail, Linkedin, MessageSquare, Phone, Play, Pause, 
-  CheckCircle, Clock, AlertCircle, Calendar, ArrowUpRight, BarChart3, Users, Percent, ShieldCheck, Trash2, X, ChevronRight, Eye, Sparkles
+  CheckCircle, Clock, AlertCircle, Calendar, ArrowUpRight, BarChart3, Users, Percent, ShieldCheck, Trash2, X, ChevronRight, Eye, Sparkles,
+  MoreVertical, AlertTriangle, Loader2
 } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, BarChart, Bar, Legend, Cell } from 'recharts';
 import { formatUtcToLocal } from '../../lib/outreachScheduling';
@@ -11,7 +12,8 @@ interface OutreachDashboardProps {
   onToggleStatus: (id: string) => void;
   onSelectCampaign?: (id: string) => void;
   onCreateNewClick: () => void;
-  onDeleteCampaign?: (id: string) => void;
+  onDeleteCampaign?: (id: string) => Promise<boolean | void> | void;
+  deletingCampaignId?: string | null;
   diagnostic?: any;
 }
 
@@ -37,8 +39,12 @@ const channelPerformanceData = [
   { name: 'SMS Blast', Delivered: 350, Engagement: 310, Replies: 45, color: '#8b5cf6' }
 ];
 
-export function OutreachDashboard({ campaigns, onToggleStatus, onSelectCampaign, onCreateNewClick, onDeleteCampaign, diagnostic }: OutreachDashboardProps & { diagnostic?: any }) {
+export function OutreachDashboard({ campaigns, onToggleStatus, onSelectCampaign, onCreateNewClick, onDeleteCampaign, deletingCampaignId, diagnostic }: OutreachDashboardProps & { diagnostic?: any }) {
   const [inspectCampaign, setInspectCampaign] = useState<any | null>(null);
+  const [pendingDeleteCampaign, setPendingDeleteCampaign] = useState<any | null>(null);
+  const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
+  const [localDeletingId, setLocalDeletingId] = useState<string | null>(null);
+  const activeDeletingId = deletingCampaignId ?? localDeletingId;
   
   // Dynamic stats calculated from real tenant campaigns
   const totalSent = campaigns.reduce((sum, c) => sum + (c.totalSent || c.total_sent || c.sent || c.sentCount || (c.stats?.sent || 0)), 0);
@@ -432,17 +438,17 @@ export function OutreachDashboard({ campaigns, onToggleStatus, onSelectCampaign,
 
                       {/* Actions */}
                       <td className="p-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                        <div className="relative flex items-center justify-end gap-1.5">
                           <button 
                             onClick={() => handleCampaignClick(c)}
-                            className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition"
+                            className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition cursor-pointer"
                             title="Inspect Outreach Sequence & Copy"
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </button>
                           <button 
                             onClick={() => onToggleStatus(c.id)}
-                            className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition"
+                            className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer"
                             title="Toggle Campaign State"
                           >
                             {c.status === 'ACTIVE' || c.status === 'RUNNING' ? (
@@ -451,16 +457,72 @@ export function OutreachDashboard({ campaigns, onToggleStatus, onSelectCampaign,
                               <Play className="w-3.5 h-3.5 text-emerald-500" />
                             )}
                           </button>
-                          {c.status === 'DRAFT' && sentCount === 0 && onDeleteCampaign && (
-                            <button 
-                              onClick={() => {
-                                onDeleteCampaign(c.id);
-                              }}
-                              className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition"
-                              title="Delete Draft Campaign"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                          {onDeleteCampaign && (
+                            <div className="relative">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setOpenActionMenuId(prev => prev === c.id ? null : c.id);
+                                }}
+                                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded transition cursor-pointer"
+                                title="Campaign Actions"
+                                aria-label={`Actions for ${c.name}`}
+                                aria-expanded={openActionMenuId === c.id}
+                              >
+                                <MoreVertical className="w-3.5 h-3.5" />
+                              </button>
+                              {openActionMenuId === c.id && (
+                                <>
+                                  <div
+                                    className="fixed inset-0 z-20"
+                                    onClick={() => setOpenActionMenuId(null)}
+                                  />
+                                  <div className="absolute right-0 mt-1 w-44 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg py-1 z-30 text-left">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenActionMenuId(null);
+                                        handleCampaignClick(c);
+                                      }}
+                                      className="w-full px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                                    >
+                                      <Eye className="w-3.5 h-3.5 text-slate-400" /> View Details
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenActionMenuId(null);
+                                        onToggleStatus(c.id);
+                                      }}
+                                      className="w-full px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                                    >
+                                      {c.status === 'ACTIVE' || c.status === 'RUNNING' ? (
+                                        <>
+                                          <Pause className="w-3.5 h-3.5 text-amber-500" /> Pause Campaign
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Play className="w-3.5 h-3.5 text-emerald-500" /> Resume Campaign
+                                        </>
+                                      )}
+                                    </button>
+                                    <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenActionMenuId(null);
+                                        setPendingDeleteCampaign(c);
+                                      }}
+                                      disabled={activeDeletingId === c.id}
+                                      className="w-full px-3 py-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" /> Delete Campaign
+                                    </button>
+                                  </div>
+                                </>
+                              )}
+                            </div>
                           )}
                         </div>
                       </td>
@@ -534,13 +596,13 @@ export function OutreachDashboard({ campaigns, onToggleStatus, onSelectCampaign,
                       stepNumber: 1,
                       delayDays: 0,
                       subjectTemplate: "A quick idea for Kanishka Software",
-                      bodyTemplate: "Hi Operations Manager,\n\nI was impressed by Kanishka Software Private Limited's software development work in Mumbai. We built SalesPilot to help high-growth SaaS and software companies automate their inbound lead qualification and outreach pipeline.\n\nWould you be open to a quick 10-minute intro call this week to explore how this could accelerate your pipeline?\n\nBest regards,\nSoham Kharat\nSalesPilot"
+                      bodyTemplate: "Hi Operations Manager,\n\nI was impressed by Kanishka Software Private Limited's software development work in Mumbai. We built SalesPilot to help high-growth SaaS and software companies automate their inbound lead qualification and outreach pipeline.\n\nWould you be open to a quick 10-minute intro call this week to explore how this could accelerate your pipeline?\n\nBest regards,\n{{Signature}}"
                     },
                     {
                       stepNumber: 2,
                       delayDays: 2,
                       subjectTemplate: "Re: A quick idea for Kanishka Software",
-                      bodyTemplate: "Hi Operations Manager,\n\nFollowing up on my previous note regarding SalesPilot for Kanishka Software Private Limited. Would you have 5 minutes for a quick chat this week?\n\nBest regards,\nSoham Kharat\nSalesPilot"
+                      bodyTemplate: "Hi Operations Manager,\n\nFollowing up on my previous note regarding SalesPilot for Kanishka Software Private Limited. Would you have 5 minutes for a quick chat this week?\n\nBest regards,\n{{Signature}}"
                     }
                   ]).map((st: any, idx: number) => {
                     const isStepSent = idx === 0 && (inspectCampaign.totalSent > 0 || inspectCampaign.sent > 0 || inspectCampaign.sentCount > 0);
@@ -602,6 +664,113 @@ export function OutreachDashboard({ campaigns, onToggleStatus, onSelectCampaign,
               >
                 Close Details
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Delete Campaign Confirmation Dialog */}
+      {pendingDeleteCampaign && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-campaign-dialog-title"
+        >
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="p-2 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 rounded-xl shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 id="delete-campaign-dialog-title" className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    Delete Campaign
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Status: <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">{pendingDeleteCampaign.status}</span>
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={activeDeletingId === pendingDeleteCampaign.id}
+                onClick={() => setPendingDeleteCampaign(null)}
+                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg cursor-pointer disabled:opacity-40"
+                aria-label="Close confirmation dialog"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3 text-xs text-slate-600 dark:text-slate-300">
+              <p>
+                Are you sure you want to delete <strong className="text-slate-900 dark:text-slate-100">"{pendingDeleteCampaign.name}"</strong>?
+              </p>
+
+              {(pendingDeleteCampaign.status === 'ACTIVE' || pendingDeleteCampaign.status === 'RUNNING' || pendingDeleteCampaign.status === 'PROCESSING') ? (
+                <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-xl text-amber-800 dark:text-amber-300 space-y-2">
+                  <p className="font-semibold">This campaign is currently active.</p>
+                  <p>Pause the campaign first so active email deliveries settle safely before deleting.</p>
+                </div>
+              ) : (
+                <ul className="space-y-1.5 bg-slate-50 dark:bg-slate-850/50 border border-slate-200/70 dark:border-slate-800 rounded-xl p-3 text-[11px]">
+                  <li>• Any scheduled or pending follow-up emails for this campaign will be immediately cancelled.</li>
+                  <li>• Deleted campaigns are archived safely and cannot be restarted by background workers.</li>
+                  <li>• Your CRM contacts, leads, and previously sent Gmail messages will remain untouched.</li>
+                </ul>
+              )}
+            </div>
+
+            <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850/50 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={activeDeletingId === pendingDeleteCampaign.id}
+                onClick={() => setPendingDeleteCampaign(null)}
+                className="px-3.5 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              {(pendingDeleteCampaign.status === 'ACTIVE' || pendingDeleteCampaign.status === 'RUNNING' || pendingDeleteCampaign.status === 'PROCESSING') ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onToggleStatus(pendingDeleteCampaign.id);
+                    setPendingDeleteCampaign({ ...pendingDeleteCampaign, status: 'PAUSED' });
+                  }}
+                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition cursor-pointer"
+                >
+                  <Pause className="w-3.5 h-3.5" /> Pause Campaign First
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={activeDeletingId === pendingDeleteCampaign.id}
+                  onClick={async () => {
+                    if (!onDeleteCampaign) return;
+                    const idToDelete = pendingDeleteCampaign.id;
+                    setLocalDeletingId(idToDelete);
+                    try {
+                      const ok = await onDeleteCampaign(idToDelete);
+                      if (ok !== false) {
+                        setPendingDeleteCampaign(null);
+                      }
+                    } finally {
+                      setLocalDeletingId(null);
+                    }
+                  }}
+                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60"
+                >
+                  {activeDeletingId === pendingDeleteCampaign.id ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" /> Deleting...
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="w-3.5 h-3.5" /> Confirm Delete
+                    </>
+                  )}
+                </button>
+              )}
             </div>
           </div>
         </div>

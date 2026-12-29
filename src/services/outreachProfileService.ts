@@ -1,9 +1,23 @@
-import { AiOutreachProfile } from '../types';
+import { AiOutreachProfile, WorkspaceUser } from '../types';
 
-export function getDefaultAiOutreachProfile(organizationId: string, companyName?: string): AiOutreachProfile {
+export function getDefaultAiOutreachProfile(
+  organizationId: string, 
+  companyName?: string,
+  user?: Partial<WorkspaceUser> | null
+): AiOutreachProfile {
+  const resolvedDisplayName = user?.fullName || '';
+  const resolvedBusinessName = companyName || user?.companyName || '';
+  const resolvedJobTitle = (user as any)?.jobTitle || (user as any)?.title || 'Sales Leader';
+  const resolvedWebsite = (user as any)?.website || '';
+
   return {
     organizationId,
-    businessName: companyName || '',
+    senderDisplayName: resolvedDisplayName,
+    senderJobTitle: resolvedJobTitle,
+    businessName: resolvedBusinessName,
+    website: resolvedWebsite,
+    signature: '',
+    senderEmail: user?.email || '',
     businessDescription: '',
     productsServices: '',
     targetIcp: '',
@@ -21,12 +35,16 @@ export function getDefaultAiOutreachProfile(organizationId: string, companyName?
 }
 
 export function formatBusinessContextForPrompt(profile: AiOutreachProfile | null | undefined): string {
-  if (!profile || !profile.isConfigured && !profile.businessName?.trim()) {
+  if (!profile || (!profile.isConfigured && !profile.businessName?.trim())) {
     return `[BUSINESS CONTEXT: Not configured by user. Use neutral consultative B2B approach tailored strictly to the lead's domain. Do NOT assume the sender is SalesPilot unless explicitly specified.]`;
   }
 
   const sections: string[] = [];
+  if (profile.senderDisplayName) sections.push(`- Sender Representative Name: ${profile.senderDisplayName}`);
+  if (profile.senderJobTitle) sections.push(`- Sender Job Title: ${profile.senderJobTitle}`);
   if (profile.businessName) sections.push(`- Sender Company/Brand: ${profile.businessName}`);
+  if (profile.website) sections.push(`- Sender Website: ${profile.website}`);
+  if (profile.signature) sections.push(`- Default Email Signature Format:\n${profile.signature}`);
   if (profile.businessDescription) sections.push(`- Business Overview: ${profile.businessDescription}`);
   if (profile.productsServices) sections.push(`- Products & Services Offered: ${profile.productsServices}`);
   if (profile.valueProposition) sections.push(`- Core Value Proposition: ${profile.valueProposition}`);

@@ -9,7 +9,8 @@ export type CampaignStatus =
   | 'PAUSED' 
   | 'FAILED' 
   | 'CANCELLED' 
-  | 'STOPPED';
+  | 'STOPPED'
+  | 'DELETED';
 
 export type QueueItemStatus = 
   | 'QUEUED'
@@ -102,6 +103,9 @@ export interface OutreachCampaign {
   createdBy?: string;
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string;
+  deletedBy?: string;
+  previousStatus?: CampaignStatus;
   stats?: {
     totalLeads: number;
     queued: number;

@@ -532,7 +532,7 @@ export async function runOutreachSchedulingUpgradeTestSuite(): Promise<{ passed:
   };
 
   const templateWithFallbacks = 'Hi {{FirstName}},\n\nFollowing up regarding {{Company}} and {{Industry}}. Best, Soham';
-  const fallbackResult = renderPersonalizedCopy(templateWithFallbacks, sparseLead);
+  const fallbackResult = renderPersonalizedCopy(templateWithFallbacks, sparseLead, { allowCompanyFallback: true });
   assert(fallbackResult.isValid === true, 'Sparse lead template renders validly with fallbacks');
   assert(fallbackResult.text.includes('Hi there,'), 'Missing FirstName cleanly fell back to "there"');
   assert(fallbackResult.text.includes('your company and your industry'), 'Missing Company & Industry cleanly fell back to safe descriptions');

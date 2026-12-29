@@ -300,7 +300,8 @@ export type CampaignStatus =
   | 'FAILED' 
   | 'CANCELLED' 
   | 'ARCHIVED' 
-  | 'STOPPED';
+  | 'STOPPED'
+  | 'DELETED';
 
 export interface Campaign {
   id: string;
@@ -315,6 +316,9 @@ export interface Campaign {
   createdAt: string;
   organizationId?: string;
   organization_id?: string;
+  deletedAt?: string;
+  deletedBy?: string;
+  previousStatus?: CampaignStatus;
 }
 
 export type DealStage = 
@@ -549,7 +553,9 @@ export interface OrgAuditLog {
   organizationId: string;
   userId: string;
   userEmail: string;
-  action: string; // 'Login' | 'Lead creation' | 'Lead deletion' | 'Campaign changes' | 'Billing changes' | 'Role changes' | 'Settings changes'
+  action: string; // 'Login' | 'Lead creation' | 'Lead deletion' | 'Campaign changes' | 'Billing changes' | 'Role changes' | 'Settings changes' | 'CAMPAIGN_DELETED'
+  resourceType?: string;
+  resourceId?: string;
   details: string;
   ipAddress?: string;
   createdAt: string;
@@ -808,7 +814,12 @@ export interface AiOutreachProfile {
   id?: string;
   organizationId: string;
   userId?: string;
+  senderDisplayName?: string;
+  senderJobTitle?: string;
   businessName: string;
+  website?: string;
+  signature?: string;
+  senderEmail?: string;
   businessDescription: string;
   productsServices: string;
   targetIcp: string;

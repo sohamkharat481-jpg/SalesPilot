@@ -641,6 +641,39 @@ export default function App() {
     }
   };
 
+  // Soft-delete campaign with tenant verification & UI sync
+  const handleDeleteCampaign = async (id: string): Promise<boolean> => {
+    const role = (user?.role || '').toUpperCase();
+    if (role === 'VIEWER') {
+      return false;
+    }
+    try {
+      const token = localStorage.getItem('salespilot_token') || localStorage.getItem('salespilot_session_token');
+      const headers: Record<string, string> = {
+        Accept: 'application/json'
+      };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      if (workspaceId) headers['x-organization-id'] = workspaceId;
+
+      const response = await fetch(`/api/v1/outreach/campaigns/${id}`, {
+        method: 'DELETE',
+        headers
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        return false;
+      }
+
+      const deletedName = campaigns.find(c => c.id === id)?.name || 'Campaign';
+      setCampaigns(prev => prev.filter(c => c.id !== id));
+      setActivities(prev => [{ id: `act-${Date.now()}`, text: `Campaign "${deletedName}" deleted.`, time: 'Just now', icon: 'Trash2', color: 'text-rose-500' }, ...prev]);
+      return true;
+    } catch (err) {
+      console.error('Failed to delete campaign:', err);
+      return false;
+    }
+  };
+
   // Real AI Sequence Generator (using server Gemini)
   const handleGenerateAISequence = async (campaignName: string, targetAudience: string) => {
     const role = (user?.role || '').toUpperCase();
@@ -1602,7 +1635,8 @@ export default function App() {
               <CampaignsView 
                 campaigns={campaigns} 
                 onAddCampaign={handleAddCampaign} 
-                onGenerateAISequence={handleGenerateAISequence} 
+                onGenerateAISequence={handleGenerateAISequence}
+                onDeleteCampaign={handleDeleteCampaign}
               />
             ) : (
               <RestrictedViewPlaceholder 
@@ -1624,7 +1658,10 @@ export default function App() {
 
           {activeTab === 'outreach' && (
             checkIntegration('gmail') ? (
-              <OutreachView initialCampaigns={campaigns} />
+              <OutreachView
+                initialCampaigns={campaigns}
+                onCampaignDeleted={(deletedId) => setCampaigns(prev => prev.filter(c => c.id !== deletedId))}
+              />
             ) : (
               <RestrictedViewPlaceholder 
                 title="Gmail Connection" 

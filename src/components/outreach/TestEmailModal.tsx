@@ -12,7 +12,7 @@ export function TestEmailModal({ isOpen, onClose, onSuccess }: TestEmailModalPro
   const [recipientEmail, setRecipientEmail] = useState('');
   const [subject, setSubject] = useState('SalesPilot Outreach Engine Connection Test');
   const [body, setBody] = useState(
-    'Hi,\n\nThis is a controlled test outreach message sent from SalesPilot Outreach Engine.\n\nBest,\nSalesPilot Team'
+    'Hi {{FirstName}},\n\nThis is a controlled test outreach message sent from SalesPilot Outreach Engine.\n\nBest,\n{{Signature}}'
   );
   const [senderAccount, setSenderAccount] = useState<string>('');
   const [step, setStep] = useState<'compose' | 'confirm'>('compose');

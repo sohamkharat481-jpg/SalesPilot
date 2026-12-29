@@ -18,7 +18,8 @@ import {
 } from '../lib/leadEmailFilter';
 import { 
   renderPersonalizedCopy, 
-  hasUnresolvedRequiredPlaceholders 
+  hasUnresolvedRequiredPlaceholders,
+  SenderProfileContext
 } from '../lib/outreachPersonalization';
 import { evaluateRecipientMatch } from '../lib/recipientValidation';
 
@@ -34,7 +35,14 @@ export interface OutreachWorkerContext {
   cancelPendingQueueItemsForLead: (leadId: string, campaignId: string, orgId: string, reason: string) => Promise<number>;
   logEvent: (event: OutreachEvent) => Promise<void>;
   getGmailAccount: (orgId: string, userId?: string, senderEmail?: string) => Promise<any>;
-  sendGmailMessage: (account: any, recipientEmail: string, subject: string, body: string) => Promise<{ providerMessageId: string; threadId: string }>;
+  getSenderProfile?: (orgId: string, userId?: string) => Promise<SenderProfileContext | null>;
+  sendGmailMessage: (
+    account: any, 
+    recipientEmail: string, 
+    subject: string, 
+    body: string, 
+    options?: { senderDisplayName?: string }
+  ) => Promise<{ providerMessageId: string; threadId: string }>;
   sendOwnerNotificationEmail: (ownerEmail: string, subject: string, htmlBody: string) => Promise<boolean>;
   saveInAppNotification: (orgId: string, title: string, message: string, meta?: any) => Promise<void>;
   updateLeadStatus?: (leadId: string, status: string, orgId: string) => Promise<boolean>;
@@ -60,8 +68,8 @@ export class OutreachWorker {
   /**
    * Safely substitute personalization variables in outreach template
    */
-  public substituteVariables(template: string, lead: Lead): string {
-    return renderPersonalizedCopy(template, lead).text;
+  public substituteVariables(template: string, lead: Lead, sender?: SenderProfileContext): string {
+    return renderPersonalizedCopy(template, lead, { sender }).text;
   }
 
   /**
@@ -74,7 +82,9 @@ export class OutreachWorker {
 
     try {
       const campaign = await this.context.getCampaignById(campaignId, orgId);
-      if (!campaign) return null;
+      if (!campaign || campaign.deletedAt || (campaign as any).deleted_at || (campaign.status as string) === 'DELETED') {
+        return null;
+      }
 
       // Do not alter manual user pauses or cancelled status unless resumed
       if (campaign.status === 'PAUSED' || campaign.status === 'CANCELLED') {
@@ -149,10 +159,18 @@ export class OutreachWorker {
         affectedCampaigns.add(claimed.campaignId);
         orgByCampaign.set(claimed.campaignId, claimed.organizationId);
 
-        // 2. Verify campaign status
+        // 2. Verify campaign status (strictly ignore and cancel items for deleted campaigns)
         const campaign = await this.context.getCampaignById(claimed.campaignId, claimed.organizationId);
-        if (!campaign) {
-          await this.context.updateQueueItem(claimed.id, { status: 'CANCELLED', error: 'Campaign not found' }, claimed.organizationId);
+        if (!campaign || campaign.deletedAt || (campaign as any).deleted_at || (campaign.status as string) === 'DELETED') {
+          await this.context.updateQueueItem(
+            claimed.id,
+            {
+              status: 'CANCELLED',
+              lockedAt: undefined,
+              error: campaign ? 'Campaign was deleted' : 'Campaign not found'
+            },
+            claimed.organizationId
+          );
           cancelled++;
           continue;
         }
@@ -165,7 +183,7 @@ export class OutreachWorker {
         }
 
         if (campaign.status === 'CANCELLED' || campaign.status === 'STOPPED') {
-          await this.context.updateQueueItem(claimed.id, { status: 'CANCELLED', error: `Campaign is ${campaign.status}` }, claimed.organizationId);
+          await this.context.updateQueueItem(claimed.id, { status: 'CANCELLED', lockedAt: undefined, error: `Campaign is ${campaign.status}` }, claimed.organizationId);
           cancelled++;
           continue;
         }
@@ -303,20 +321,61 @@ export class OutreachWorker {
           continue;
         }
 
-        // 5. Render Subject & Body templates with comprehensive personalization engine
-        const subjectRender = renderPersonalizedCopy(claimed.subject, lead);
-        const bodyRender = renderPersonalizedCopy(claimed.body, lead);
+        // 4.5. Resolve sender profile for display name, business name, and signature
+        let senderProfile: SenderProfileContext | null = null;
+        if (this.context.getSenderProfile) {
+          try {
+            senderProfile = await this.context.getSenderProfile(claimed.organizationId, senderUserId);
+          } catch (spErr) {
+            console.warn('[OUTREACH WORKER] Notice resolving sender profile:', spErr);
+          }
+        }
 
-        // Enforce zero unparsed template tags rule
+        const effectiveDisplayName = (senderProfile?.senderDisplayName || gmailAcc.fullName || '').trim();
+        const effectiveSender: SenderProfileContext = {
+          senderDisplayName: effectiveDisplayName,
+          senderName: effectiveDisplayName || gmailAcc.fullName || '',
+          senderFirstName: (effectiveDisplayName || gmailAcc.fullName || '').split(/\s+/)[0] || '',
+          businessName: senderProfile?.businessName || (campaign as any).businessName || '',
+          website: senderProfile?.website || '',
+          jobTitle: senderProfile?.jobTitle || '',
+          signature: senderProfile?.signature || '',
+          senderEmail: gmailAcc.email
+        };
+
+        // 5. Render Subject & Body templates with unified personalization engine
+        const subjectRender = renderPersonalizedCopy(claimed.subject, lead, { 
+          sender: effectiveSender, 
+          requireCompany: true 
+        });
+        const bodyRender = renderPersonalizedCopy(claimed.body, lead, { 
+          sender: effectiveSender, 
+          requireCompany: true 
+        });
+
+        // Enforce zero unparsed template tags & missing required fields
         if (!subjectRender.isValid || !bodyRender.isValid || 
             hasUnresolvedRequiredPlaceholders(subjectRender.text) || 
             hasUnresolvedRequiredPlaceholders(bodyRender.text)) {
-          const unresolvedTags = [...subjectRender.unresolvedPlaceholders, ...bodyRender.unresolvedPlaceholders];
-          const unparsedMsg = `Outreach blocked: email copy contains unresolved placeholders (${unresolvedTags.join(', ')}). Template delivery halted to prevent sending raw variable tags.`;
+          const unresolvedTags = Array.from(new Set([
+            ...subjectRender.unresolvedPlaceholders, 
+            ...bodyRender.unresolvedPlaceholders
+          ]));
+          const missingFields = Array.from(new Set([
+            ...subjectRender.missingRequiredFields,
+            ...bodyRender.missingRequiredFields
+          ]));
+
+          let failReason = '';
+          if (missingFields.length > 0) {
+            failReason = `Outreach blocked: missing required personalization field(s) (${missingFields.join(', ')}) for recipient "${lead.name || lead.email}". Sending cancelled to prevent malformed or impersonal outreach.`;
+          } else {
+            failReason = `Outreach blocked: email copy contains unresolved placeholders (${unresolvedTags.join(', ')}). Template delivery halted to prevent sending raw variable tags.`;
+          }
 
           await this.context.updateQueueItem(claimed.id, {
             status: 'FAILED',
-            error: unparsedMsg,
+            error: failReason,
             attempts: (claimed.attempts || 0) + 1
           }, claimed.organizationId);
 
@@ -326,7 +385,12 @@ export class OutreachWorker {
             campaignId: claimed.campaignId,
             leadId: claimed.leadId,
             eventType: 'email_failed',
-            details: { error: unparsedMsg, stepNumber: claimed.stepNumber },
+            details: { 
+              error: failReason, 
+              stepNumber: claimed.stepNumber,
+              missingFields,
+              unresolvedTags
+            },
             createdAt: new Date().toISOString()
           });
 
@@ -337,13 +401,42 @@ export class OutreachWorker {
         const renderedSubject = subjectRender.text;
         const renderedBody = bodyRender.text;
 
-        // 6. Execute Gmail Send
+        // 5.5. Final race-condition guard right before Gmail dispatch:
+        // Ensure campaign was not deleted, paused, or cancelled concurrently while validating lead/profile
+        const latestCampaign = await this.context.getCampaignById(claimed.campaignId, claimed.organizationId);
+        if (
+          !latestCampaign ||
+          latestCampaign.deletedAt ||
+          (latestCampaign as any).deleted_at ||
+          (latestCampaign.status as string) === 'DELETED' ||
+          latestCampaign.status === 'CANCELLED' ||
+          latestCampaign.status === 'STOPPED'
+        ) {
+          await this.context.updateQueueItem(
+            claimed.id,
+            {
+              status: 'CANCELLED',
+              lockedAt: undefined,
+              error: 'Campaign was deleted or cancelled prior to dispatch.'
+            },
+            claimed.organizationId
+          );
+          cancelled++;
+          continue;
+        }
+        if (latestCampaign.status === 'PAUSED') {
+          await this.context.updateQueueItem(claimed.id, { status: 'WAITING', lockedAt: undefined }, claimed.organizationId);
+          continue;
+        }
+
+        // 6. Execute Gmail Send with authenticated sender display name
         try {
           const sendResult = await this.context.sendGmailMessage(
             gmailAcc, 
             claimed.recipientEmail, 
             renderedSubject, 
-            renderedBody
+            renderedBody,
+            { senderDisplayName: effectiveSender.senderDisplayName }
           );
 
           const sentAt = new Date().toISOString();
@@ -394,8 +487,21 @@ export class OutreachWorker {
 
           sent++;
 
-          // 7. Schedule Next Sequence Step if available
-          const steps = await this.context.getStepsByCampaign(claimed.campaignId, claimed.organizationId);
+          // 7. Schedule Next Sequence Step if available and campaign is still active (not deleted/paused/cancelled)
+          const postSendCampaign = await this.context.getCampaignById(claimed.campaignId, claimed.organizationId);
+          const campaignStillActive = Boolean(
+            postSendCampaign &&
+            !postSendCampaign.deletedAt &&
+            !(postSendCampaign as any).deleted_at &&
+            (postSendCampaign.status as string) !== 'DELETED' &&
+            postSendCampaign.status !== 'CANCELLED' &&
+            postSendCampaign.status !== 'STOPPED' &&
+            postSendCampaign.status !== 'PAUSED'
+          );
+
+          const steps = campaignStillActive
+            ? await this.context.getStepsByCampaign(claimed.campaignId, claimed.organizationId)
+            : [];
           const nextStep = steps.find(s => s.stepNumber === claimed.stepNumber + 1);
 
           if (nextStep) {

@@ -15,8 +15,13 @@ CREATE TABLE IF NOT EXISTS public.outreach_campaigns (
     daily_limit INTEGER DEFAULT 20,
     created_by TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    deleted_at TIMESTAMPTZ,
+    deleted_by TEXT
 );
+
+ALTER TABLE public.outreach_campaigns ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+ALTER TABLE public.outreach_campaigns ADD COLUMN IF NOT EXISTS deleted_by TEXT;
 
 -- 2. OUTREACH STEPS
 CREATE TABLE IF NOT EXISTS public.outreach_steps (

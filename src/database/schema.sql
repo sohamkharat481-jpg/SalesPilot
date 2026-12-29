@@ -470,6 +470,8 @@ ALTER TABLE public.campaigns ADD COLUMN IF NOT EXISTS total_opened INTEGER DEFAU
 ALTER TABLE public.campaigns ADD COLUMN IF NOT EXISTS total_replied INTEGER DEFAULT 0;
 ALTER TABLE public.campaigns ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
 ALTER TABLE public.campaigns ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+ALTER TABLE public.campaigns ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+ALTER TABLE public.campaigns ADD COLUMN IF NOT EXISTS deleted_by TEXT;
 
 -- =========================================================================
 -- 15. EMAIL TEMPLATES, SEQUENCES & SENT EMAILS

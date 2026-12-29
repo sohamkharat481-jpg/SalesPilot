@@ -1033,11 +1033,24 @@ export class LocalDB {
           totalOpened: c.total_opened || 0,
           totalReplied: c.total_replied || 0,
           createdAt: c.created_at,
-          organizationId: c.organization_id || 'org_salespilot_lifetime'
+          organizationId: c.organization_id || 'org_salespilot_lifetime',
+          deletedAt: c.deleted_at || undefined,
+          deletedBy: c.deleted_by || undefined
         }));
 
         const existingCampMap = new Map(this.db.campaigns.map(c => [c.id, c]));
-        remoteCamps.forEach(rc => existingCampMap.set(rc.id, { ...existingCampMap.get(rc.id), ...rc }));
+        remoteCamps.forEach(rc => {
+          const prev = existingCampMap.get(rc.id);
+          const effectiveDeletedAt = prev?.deletedAt || (prev as any)?.deleted_at || rc.deletedAt;
+          const effectiveDeletedBy = prev?.deletedBy || (prev as any)?.deleted_by || rc.deletedBy;
+          existingCampMap.set(rc.id, {
+            ...prev,
+            ...rc,
+            status: effectiveDeletedAt ? 'DELETED' : rc.status,
+            deletedAt: effectiveDeletedAt,
+            deletedBy: effectiveDeletedBy
+          });
+        });
         this.db.campaigns = Array.from(existingCampMap.values());
 
         // Also merge into outreachCampaigns
@@ -1052,15 +1065,19 @@ export class LocalDB {
             } catch (e) {}
           }
           const prev = existingOutreachMap.get(rc.id);
+          const effectiveDeletedAt = prev?.deletedAt || (prev as any)?.deleted_at || rc.deletedAt;
+          const effectiveDeletedBy = prev?.deletedBy || (prev as any)?.deleted_by || rc.deletedBy;
           existingOutreachMap.set(rc.id, {
             id: rc.id,
             organizationId: rc.organizationId,
             name: rc.name,
-            status: rc.status as any,
+            status: (effectiveDeletedAt ? 'DELETED' : rc.status) as any,
             targetLeadIds: prev?.targetLeadIds?.length ? prev.targetLeadIds : targetLeadIds,
             dailyLimit: prev?.dailyLimit || 30,
             createdAt: rc.createdAt,
             updatedAt: prev?.updatedAt || rc.createdAt,
+            deletedAt: effectiveDeletedAt,
+            deletedBy: effectiveDeletedBy,
             stats: prev?.stats
           });
         });
@@ -2034,11 +2051,17 @@ export class LocalDB {
     return false;
   }
 
+  private isCampaignSoftDeleted(c: any): boolean {
+    if (!c) return false;
+    return Boolean(c.deletedAt || c.deleted_at || String(c.status || '').toUpperCase() === 'DELETED');
+  }
+
   // --- Campaigns Operations with Tenant & User isolation ---
-  public getCampaigns(organizationId: string | undefined, userId?: string): Campaign[] {
+  public getCampaigns(organizationId: string | undefined, userId?: string, includeDeleted: boolean = false): Campaign[] {
     if (!organizationId) return [];
     return this.db.campaigns.filter(c => {
-      if ((c as any).organizationId !== organizationId) return false;
+      if (!includeDeleted && this.isCampaignSoftDeleted(c)) return false;
+      if ((c as any).organizationId !== organizationId && (c as any).organization_id !== organizationId) return false;
       if (userId) {
         const cUser = (c as any).userId || (c as any).user_id || (c as any).createdBy;
         if (cUser && cUser !== userId) return false;
@@ -2047,14 +2070,16 @@ export class LocalDB {
     });
   }
 
-  public getAllCampaigns(): Campaign[] {
-    return this.db.campaigns;
+  public getAllCampaigns(includeDeleted: boolean = false): Campaign[] {
+    if (includeDeleted) return this.db.campaigns;
+    return this.db.campaigns.filter(c => !this.isCampaignSoftDeleted(c));
   }
 
-  public getCampaignById(id: string, organizationId?: string, userId?: string): Campaign | null {
+  public getCampaignById(id: string, organizationId?: string, userId?: string, includeDeleted: boolean = false): Campaign | null {
     const c = this.db.campaigns.find(camp => camp.id === id);
     if (!c) return null;
-    if (organizationId && (c as any).organizationId !== organizationId) return null;
+    if (!includeDeleted && this.isCampaignSoftDeleted(c)) return null;
+    if (organizationId && (c as any).organizationId !== organizationId && (c as any).organization_id !== organizationId) return null;
     if (userId) {
       const cUser = (c as any).userId || (c as any).user_id || (c as any).createdBy;
       if (cUser && cUser !== userId) return null;
@@ -2063,13 +2088,21 @@ export class LocalDB {
   }
 
   public addCampaign(campaign: Campaign & { organizationId?: string; userId?: string }): void {
-    this.db.campaigns.push(campaign);
+    const idx = this.db.campaigns.findIndex(c => c.id === campaign.id);
+    if (idx !== -1) {
+      this.db.campaigns[idx] = campaign;
+    } else {
+      this.db.campaigns.push(campaign);
+    }
     this.save();
   }
 
   public updateCampaign(id: string, data: Partial<Campaign>, organizationId?: string, userId?: string): boolean {
     const idx = this.db.campaigns.findIndex(c => c.id === id);
     if (idx !== -1) {
+      if (this.isCampaignSoftDeleted(this.db.campaigns[idx])) {
+        return false;
+      }
       if (organizationId && (this.db.campaigns[idx] as any).organizationId !== organizationId) {
         return false;
       }
@@ -2087,17 +2120,62 @@ export class LocalDB {
   public deleteCampaign(id: string, organizationId?: string, userId?: string): boolean {
     const idx = this.db.campaigns.findIndex(c => c.id === id);
     if (idx !== -1) {
-      if (organizationId && (this.db.campaigns[idx] as any).organizationId !== organizationId) {
+      const camp = this.db.campaigns[idx] as any;
+      if (organizationId && camp.organizationId !== organizationId && camp.organization_id !== organizationId) {
         return false;
       }
       if (userId) {
-        const cUser = (this.db.campaigns[idx] as any).userId || (this.db.campaigns[idx] as any).user_id || (this.db.campaigns[idx] as any).createdBy;
+        const cUser = camp.userId || camp.user_id || camp.createdBy;
         if (cUser && cUser !== userId) return false;
       }
-      this.db.campaigns.splice(idx, 1);
+      if (this.isCampaignSoftDeleted(camp)) {
+        return false;
+      }
+      const now = new Date().toISOString();
+      camp.previousStatus = camp.status;
+      camp.status = 'DELETED';
+      camp.deletedAt = now;
+      camp.deletedBy = userId;
+      camp.updatedAt = now;
+
+      // Mirror soft deletion to outreachCampaigns and cancel pending queue items
+      const ocIdx = (this.db.outreachCampaigns || []).findIndex(
+        oc => oc.id === id && (!organizationId || oc.organizationId === organizationId)
+      );
+      if (ocIdx !== -1 && this.db.outreachCampaigns) {
+        this.db.outreachCampaigns[ocIdx].previousStatus = this.db.outreachCampaigns[ocIdx].status;
+        this.db.outreachCampaigns[ocIdx].status = 'DELETED';
+        this.db.outreachCampaigns[ocIdx].deletedAt = now;
+        this.db.outreachCampaigns[ocIdx].deletedBy = userId;
+        this.db.outreachCampaigns[ocIdx].updatedAt = now;
+      }
+
+      if (this.db.outreachQueue) {
+        for (const qItem of this.db.outreachQueue) {
+          if (
+            qItem.campaignId === id &&
+            (!organizationId || qItem.organizationId === organizationId) &&
+            (qItem.status === 'QUEUED' || qItem.status === 'WAITING' || qItem.status === 'PROCESSING')
+          ) {
+            qItem.status = 'CANCELLED';
+            qItem.lockedAt = undefined;
+            qItem.error = `Campaign "${camp.name}" was deleted.`;
+            qItem.updatedAt = now;
+          }
+        }
+      }
+
       this.save();
       if (this.supabase) {
-        this.supabase.from('campaigns').delete().eq('id', id).then();
+        this.supabase
+          .from('campaigns')
+          .update({ deleted_at: now, deleted_by: userId || null, status: 'DELETED', updated_at: now })
+          .eq('id', id)
+          .then(({ error }) => {
+            if (error) {
+              this.supabase?.from('campaigns').update({ status: 'DELETED', updated_at: now }).eq('id', id).then();
+            }
+          });
       }
       return true;
     }
@@ -3226,9 +3304,10 @@ export class LocalDB {
   }
 
   // OUTREACH ENGINE HELPER METHODS
-  public getOutreachCampaigns(organizationId: string, userId?: string): OutreachCampaign[] {
+  public getOutreachCampaigns(organizationId: string, userId?: string, includeDeleted: boolean = false): OutreachCampaign[] {
     if (!this.db.outreachCampaigns) this.db.outreachCampaigns = [];
     return this.db.outreachCampaigns.filter(c => {
+      if (!includeDeleted && this.isCampaignSoftDeleted(c)) return false;
       if (c.organizationId !== organizationId) return false;
       if (userId) {
         const cUser = c.userId || (c as any).createdById || (c as any).createdBy;
@@ -3238,10 +3317,16 @@ export class LocalDB {
     });
   }
 
-  public getOutreachCampaignById(campaignId: string, organizationId: string, userId?: string): OutreachCampaign | null {
+  public getOutreachCampaignById(
+    campaignId: string,
+    organizationId: string,
+    userId?: string,
+    includeDeleted: boolean = false
+  ): OutreachCampaign | null {
     if (!this.db.outreachCampaigns) this.db.outreachCampaigns = [];
     const c = this.db.outreachCampaigns.find(camp => {
       if (camp.id !== campaignId || camp.organizationId !== organizationId) return false;
+      if (!includeDeleted && this.isCampaignSoftDeleted(camp)) return false;
       if (userId) {
         const cUser = camp.userId || (camp as any).createdById || (camp as any).createdBy;
         if (cUser && cUser !== userId) return false;
@@ -3257,6 +3342,9 @@ export class LocalDB {
 
     const existingIdx = this.db.outreachCampaigns.findIndex(c => c.id === campaign.id && c.organizationId === campaign.organizationId);
     if (existingIdx !== -1) {
+      if (this.isCampaignSoftDeleted(this.db.outreachCampaigns[existingIdx]) && !this.isCampaignSoftDeleted(campaign)) {
+        return; // Prevent accidentally resurrecting a deleted campaign
+      }
       this.db.outreachCampaigns[existingIdx] = campaign;
     } else {
       this.db.outreachCampaigns.push(campaign);
@@ -3285,7 +3373,9 @@ export class LocalDB {
       totalOpened: 0,
       totalReplied: campaign.stats?.replied || 0,
       createdAt: campaign.createdAt,
-      organizationId: campaign.organizationId
+      organizationId: campaign.organizationId,
+      deletedAt: campaign.deletedAt,
+      deletedBy: campaign.deletedBy
     };
     const cIdx = this.db.campaigns.findIndex(c => c.id === campaign.id);
     if (cIdx !== -1) {
@@ -3301,11 +3391,15 @@ export class LocalDB {
     if (!this.db.outreachCampaigns) this.db.outreachCampaigns = [];
     const idx = this.db.outreachCampaigns.findIndex(c => c.id === campaignId && c.organizationId === organizationId);
     if (idx !== -1) {
+      // Never allow background workers or state endpoints to revive/overwrite a deleted campaign
+      if (this.isCampaignSoftDeleted(this.db.outreachCampaigns[idx])) {
+        return false;
+      }
       this.db.outreachCampaigns[idx].status = status;
       this.db.outreachCampaigns[idx].updatedAt = new Date().toISOString();
       if (this.db.campaigns) {
         const cIdx = this.db.campaigns.findIndex(c => c.id === campaignId && (((c as any).organizationId === organizationId) || ((c as any).organization_id === organizationId)));
-        if (cIdx !== -1) {
+        if (cIdx !== -1 && !this.isCampaignSoftDeleted(this.db.campaigns[cIdx])) {
           this.db.campaigns[cIdx].status = status;
         }
       }
@@ -3315,24 +3409,98 @@ export class LocalDB {
     return false;
   }
 
-  public deleteOutreachCampaign(campaignId: string, organizationId: string): boolean {
+  public softDeleteOutreachCampaign(
+    campaignId: string,
+    organizationId: string,
+    deletedBy?: string
+  ): {
+    deleted: boolean;
+    alreadyDeleted: boolean;
+    cancelledQueueCount: number;
+    campaignName?: string;
+    previousStatus?: string;
+    deletedAt?: string;
+  } {
     if (!this.db.outreachCampaigns) this.db.outreachCampaigns = [];
-    const idx = this.db.outreachCampaigns.findIndex(c => c.id === campaignId && c.organizationId === organizationId);
-    if (idx !== -1) {
-      this.db.outreachCampaigns.splice(idx, 1);
-      if (this.db.outreachSteps) {
-        this.db.outreachSteps = this.db.outreachSteps.filter(s => s.campaignId !== campaignId);
-      }
-      if (this.db.outreachQueue) {
-        this.db.outreachQueue = this.db.outreachQueue.filter(q => q.campaignId !== campaignId);
-      }
-      if (this.db.campaigns) {
-        this.db.campaigns = this.db.campaigns.filter(c => c.id !== campaignId);
-      }
-      this.save();
-      return true;
+    if (!this.db.campaigns) this.db.campaigns = [];
+    if (!this.db.outreachQueue) this.db.outreachQueue = [];
+
+    const ocIdx = this.db.outreachCampaigns.findIndex(
+      c => c.id === campaignId && c.organizationId === organizationId
+    );
+    const cIdx = this.db.campaigns.findIndex(
+      c => c.id === campaignId && (((c as any).organizationId === organizationId) || ((c as any).organization_id === organizationId))
+    );
+
+    if (ocIdx === -1 && cIdx === -1) {
+      return { deleted: false, alreadyDeleted: false, cancelledQueueCount: 0 };
     }
-    return false;
+
+    const oc = ocIdx !== -1 ? this.db.outreachCampaigns[ocIdx] : null;
+    const gc = cIdx !== -1 ? (this.db.campaigns[cIdx] as any) : null;
+
+    if ((oc && this.isCampaignSoftDeleted(oc)) || (gc && this.isCampaignSoftDeleted(gc))) {
+      return {
+        deleted: false,
+        alreadyDeleted: true,
+        cancelledQueueCount: 0,
+        campaignName: oc?.name || gc?.name,
+        previousStatus: oc?.previousStatus || gc?.previousStatus || oc?.status || gc?.status,
+        deletedAt: oc?.deletedAt || gc?.deletedAt
+      };
+    }
+
+    const now = new Date().toISOString();
+    const campaignName = oc?.name || gc?.name || 'Campaign';
+    const previousStatus = String(oc?.status || gc?.status || 'DRAFT');
+
+    if (oc) {
+      oc.previousStatus = oc.status;
+      oc.status = 'DELETED';
+      oc.deletedAt = now;
+      oc.deletedBy = deletedBy;
+      oc.updatedAt = now;
+    }
+
+    if (gc) {
+      gc.previousStatus = gc.status;
+      gc.status = 'DELETED';
+      gc.deletedAt = now;
+      gc.deletedBy = deletedBy;
+      gc.updatedAt = now;
+    }
+
+    // Cancel all queued, waiting, or locked processing queue items for this campaign;
+    // preserve SENT messages, leads, and audit history.
+    let cancelledQueueCount = 0;
+    for (const qItem of this.db.outreachQueue) {
+      if (
+        qItem.campaignId === campaignId &&
+        qItem.organizationId === organizationId &&
+        (qItem.status === 'QUEUED' || qItem.status === 'WAITING' || qItem.status === 'PROCESSING')
+      ) {
+        qItem.status = 'CANCELLED';
+        qItem.lockedAt = undefined;
+        qItem.error = `Campaign "${campaignName}" was deleted by user.`;
+        qItem.updatedAt = now;
+        cancelledQueueCount++;
+      }
+    }
+
+    this.save();
+    return {
+      deleted: true,
+      alreadyDeleted: false,
+      cancelledQueueCount,
+      campaignName,
+      previousStatus,
+      deletedAt: now
+    };
+  }
+
+  public deleteOutreachCampaign(campaignId: string, organizationId: string, deletedBy?: string): boolean {
+    const res = this.softDeleteOutreachCampaign(campaignId, organizationId, deletedBy);
+    return res.deleted;
   }
 
   public getOutreachSteps(campaignId: string, organizationId: string): OutreachStep[] {

@@ -58,6 +58,13 @@ import {
   isAggregatorOrDirectoryDomain,
   RecipientMatchEvaluation 
 } from './src/lib/recipientValidation';
+import {
+  normalizePlaceholders,
+  renderPersonalizedCopy,
+  hasUnresolvedRequiredPlaceholders,
+  formatSenderSignature,
+  SenderProfileContext
+} from './src/lib/outreachPersonalization';
 import { 
   executeAiCompletion, 
   getPromptTemplates, 
@@ -3267,6 +3274,10 @@ async function startServer() {
 
   const outreachWorker = new OutreachWorker({
     getCampaignById: async (campaignId: string, orgId: string) => {
+      const localCamp = localDb.getOutreachCampaignById(campaignId, orgId, undefined, true);
+      if (localCamp && (localCamp.deletedAt || (localCamp as any).deleted_at || (localCamp.status as string) === 'DELETED')) {
+        return localCamp;
+      }
       const supabase = getSupabaseClient();
       if (supabase) {
         try {
@@ -3286,6 +3297,8 @@ async function startServer() {
               targetLeadIds: data.target_lead_ids || [],
               dailyLimit: data.daily_limit || 20,
               steps,
+              deletedAt: data.deleted_at || undefined,
+              deletedBy: data.deleted_by || undefined,
               createdAt: data.created_at,
               updatedAt: data.updated_at
             };
@@ -3294,7 +3307,7 @@ async function startServer() {
           // ignore
         }
       }
-      return localDb.getOutreachCampaignById(campaignId, orgId);
+      return localCamp;
     },
     getStepsByCampaign: async (campaignId: string, orgId: string) => {
       const supabase = getSupabaseClient();
@@ -3360,6 +3373,10 @@ async function startServer() {
       return localLeads.find(l => l.id === leadId) || null;
     },
     getQueueItemsToProcess: async (limit: number = 20) => {
+      const isCampaignDeletedLocally = (campId: string, orgId: string) => {
+        const camp = localDb.getOutreachCampaignById(campId, orgId, undefined, true);
+        return Boolean(camp && (camp.deletedAt || (camp as any).deleted_at || (camp.status as string) === 'DELETED'));
+      };
       const supabase = getSupabaseClient();
       if (supabase) {
         try {
@@ -3370,28 +3387,30 @@ async function startServer() {
             .lte('scheduled_at', new Date().toISOString())
             .limit(limit);
           if (!error && data && data.length > 0) {
-            return data.map(item => ({
-              id: item.id,
-              organizationId: item.organization_id,
-              campaignId: item.campaign_id,
-              stepId: item.step_id,
-              stepNumber: item.step_number,
-              leadId: item.lead_id,
-              recipientEmail: item.recipient_email,
-              recipientName: item.recipient_name,
-              subject: item.subject,
-              body: item.body,
-              status: item.status,
-              scheduledAt: item.scheduled_at,
-              sentAt: item.sent_at,
-              messageId: item.message_id,
-              providerMessageId: item.provider_message_id,
-              error: item.error,
-              attempts: item.attempts || 0,
-              lockedAt: item.locked_at,
-              createdAt: item.created_at,
-              updatedAt: item.updated_at
-            }));
+            return data
+              .filter(item => !isCampaignDeletedLocally(item.campaign_id, item.organization_id))
+              .map(item => ({
+                id: item.id,
+                organizationId: item.organization_id,
+                campaignId: item.campaign_id,
+                stepId: item.step_id,
+                stepNumber: item.step_number,
+                leadId: item.lead_id,
+                recipientEmail: item.recipient_email,
+                recipientName: item.recipient_name,
+                subject: item.subject,
+                body: item.body,
+                status: item.status,
+                scheduledAt: item.scheduled_at,
+                sentAt: item.sent_at,
+                messageId: item.message_id,
+                providerMessageId: item.provider_message_id,
+                error: item.error,
+                attempts: item.attempts || 0,
+                lockedAt: item.locked_at,
+                createdAt: item.created_at,
+                updatedAt: item.updated_at
+              }));
           }
         } catch (err) {
           // ignore
@@ -3399,7 +3418,8 @@ async function startServer() {
       }
       const allQueue = (localDb.db.outreachQueue || []).filter(item => 
         (item.status === 'QUEUED' || item.status === 'WAITING') && 
-        new Date(item.scheduledAt).getTime() <= Date.now()
+        new Date(item.scheduledAt).getTime() <= Date.now() &&
+        !isCampaignDeletedLocally(item.campaignId, item.organizationId)
       );
       return allQueue.slice(0, limit);
     },
@@ -3586,9 +3606,48 @@ async function startServer() {
       if (!userId) return null;
       return resolveAuthoritativeGmailAccount({ organizationId: orgId, userId, senderEmail });
     },
-    sendGmailMessage: async (account: any, recipientEmail: string, subject: string, body: string) => {
+    getSenderProfile: async (orgId: string, userId?: string): Promise<SenderProfileContext> => {
+      let profile = localDb.getAiOutreachProfile(orgId);
+      const sClient = getSupabaseClient();
+      if (!profile && sClient) {
+        try {
+          const { data } = await sClient.from('organizations').select('settings').eq('id', orgId).maybeSingle();
+          if (data?.settings?.aiOutreachProfile) {
+            profile = data.settings.aiOutreachProfile;
+          }
+        } catch {
+          // ignore
+        }
+      }
+      const user = userId ? localDb.getUserById(userId) : null;
+      const org = localDb.getOrganizationById(orgId);
+      const senderDisplayName = profile?.senderDisplayName || user?.fullName || org?.name || 'Sales Representative';
+      const senderJobTitle = profile?.senderJobTitle || 'Sales Representative';
+      const businessName = profile?.businessName || org?.name || 'SalesPilot';
+      const website = profile?.website || '';
+      const signature = profile?.signature || formatSenderSignature({
+        senderDisplayName,
+        senderJobTitle,
+        businessName,
+        website
+      });
+      return {
+        senderDisplayName,
+        senderJobTitle,
+        businessName,
+        website,
+        signature,
+        senderEmail: profile?.senderEmail || user?.email || ''
+      };
+    },
+    sendGmailMessage: async (account: any, recipientEmail: string, subject: string, body: string, options?: { senderDisplayName?: string }) => {
       if (!account || !account.accessToken) {
         throw new Error('No authorized Gmail account connected.');
+      }
+
+      // Final dispatch validation: check for unresolved placeholders
+      if (hasUnresolvedRequiredPlaceholders(subject) || hasUnresolvedRequiredPlaceholders(body)) {
+        throw new Error('Message contains unresolved personalization placeholders.');
       }
 
       const isRealToken = !account.accessToken.startsWith('mock_');
@@ -3601,9 +3660,13 @@ async function startServer() {
         }
         gmailToken = verification.token;
 
+        const rawDisplayName = options?.senderDisplayName || account.fullName || 'Sales Representative';
+        const cleanDisplayName = rawDisplayName.replace(/[\r\n"<>]/g, '').trim();
+        const fromHeader = cleanDisplayName ? `${cleanDisplayName} <${account.email}>` : `<${account.email}>`;
+
         const emailHeadersAndBody = [
           `To: ${recipientEmail}`,
-          `From: SalesPilot Outreach <${account.email}>`,
+          `From: ${fromHeader}`,
           `Subject: ${subject}`,
           `Content-Type: text/html; charset=utf-8`,
           `MIME-Version: 1.0`,
@@ -3826,9 +3889,12 @@ async function startServer() {
       const now = Date.now();
       const nowIso = new Date().toISOString();
 
-      // 1. Wake scheduled campaigns whose execution time has arrived
+      // 1. Wake scheduled campaigns whose execution time has arrived (strictly skip deleted campaigns)
       const allCamps = localDb.db.outreachCampaigns || [];
       for (const camp of allCamps) {
+        if (camp.deletedAt || (camp as any).deleted_at || (camp.status as string) === 'DELETED') {
+          continue;
+        }
         if (camp.status === 'SCHEDULED' && camp.scheduledAt) {
           const targetTime = new Date(camp.scheduledAt).getTime();
           if (targetTime <= now) {
@@ -5520,7 +5586,7 @@ async function startServer() {
 
     if (!geminiKey) {
       subject = `Quick question regarding outbound sales at ${lead.company}`;
-      body = `Hi ${lead.firstName},\n\nI was reviewing ${lead.company}'s digital setup and noticed your work as ${lead.title || 'Director'}.\n\nGiven the operational demands in the ${research?.industry || 'industry'} sector, I thought you might find our automation solutions at SalesPilot valuable. We help companies like yours tackle key challenges, such as: ${research?.painPoints?.slice(0, 2).join(' and ') || 'scaling sales outreach'}.\n\nWould you be open to a brief conversation next week to see if we might be a fit?\n\nBest regards,\n${user?.fullName || 'Soham Kharat'}\nSalesPilot`;
+      body = `Hi ${lead.firstName},\n\nI was reviewing ${lead.company}'s digital setup and noticed your work as ${lead.title || 'Director'}.\n\nGiven the operational demands in the ${research?.industry || 'industry'} sector, I thought you might find our automation solutions at SalesPilot valuable. We help companies like yours tackle key challenges, such as: ${research?.painPoints?.slice(0, 2).join(' and ') || 'scaling sales outreach'}.\n\nWould you be open to a brief conversation next week to see if we might be a fit?\n\nBest regards,\n${user?.fullName || 'Sales Representative'}\n${user?.companyName || 'SalesPilot'}`;
     } else {
       try {
         const ai = new GoogleGenAI({
@@ -9782,6 +9848,11 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
     }
   });
 
+  const isCampaignSoftDeleted = (c: any): boolean => {
+    if (!c) return false;
+    return Boolean(c.deletedAt || c.deleted_at || String(c.status || '').toUpperCase() === 'DELETED');
+  };
+
   // Fetch Campaigns
   app.get('/api/v1/campaigns', (req, res) => {
     const user = getAuthenticatedUser(req);
@@ -9792,17 +9863,31 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
     if (error || !orgId) {
       return res.status(status || 403).json({ error: error || 'Organization access denied.' });
     }
+    const deletedIds = new Set<string>();
+    (localDb.getOutreachCampaigns(orgId, undefined, true) || []).forEach((c: any) => {
+      if (isCampaignSoftDeleted(c)) deletedIds.add(c.id);
+    });
+    (localDb.getCampaigns(orgId, undefined, true) || []).forEach((c: any) => {
+      if (isCampaignSoftDeleted(c)) deletedIds.add(c.id);
+    });
+
     const campMap = new Map<string, any>();
     const localCamps = localDb.getAllCampaigns ? localDb.getAllCampaigns() : [];
     const outreachCamps = localDb.getOutreachCampaigns ? localDb.getOutreachCampaigns(orgId) : [];
     localCamps.forEach((c: any) => {
-      if ((c as any).organizationId === orgId || (c as any).organization_id === orgId) campMap.set(c.id, c);
+      if (!isCampaignSoftDeleted(c) && !deletedIds.has(c.id) && ((c as any).organizationId === orgId || (c as any).organization_id === orgId)) {
+        campMap.set(c.id, c);
+      }
     });
     outreachCamps.forEach((c: any) => {
-      if ((c as any).organizationId === orgId && !campMap.has(c.id)) campMap.set(c.id, c);
+      if (!isCampaignSoftDeleted(c) && !deletedIds.has(c.id) && (c as any).organizationId === orgId && !campMap.has(c.id)) {
+        campMap.set(c.id, c);
+      }
     });
     campaigns.forEach((c: any) => {
-      if ((c as any).organizationId === orgId && !campMap.has(c.id)) campMap.set(c.id, c);
+      if (!isCampaignSoftDeleted(c) && !deletedIds.has(c.id) && (c as any).organizationId === orgId && !campMap.has(c.id)) {
+        campMap.set(c.id, c);
+      }
     });
     const allCamps = Array.from(campMap.values());
     res.json({ campaigns: allCamps, outreachCampaigns: allCamps });
@@ -9843,6 +9928,7 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
     };
 
     campaigns.unshift(newCampaign);
+    localDb.addCampaign(newCampaign);
     saveDb();
     res.json(newCampaign);
   });
@@ -9859,10 +9945,11 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
     }
 
     const { id } = req.params;
-    const camp = campaigns.find(c => c.id === id && ((c as any).organizationId === orgId || (c as any).organization_id === orgId)) ||
-                 (localDb.getOutreachCampaignById ? localDb.getOutreachCampaignById(id, orgId) : null);
+    const camp = campaigns.find(c => !isCampaignSoftDeleted(c) && c.id === id && ((c as any).organizationId === orgId || (c as any).organization_id === orgId)) ||
+                 (localDb.getOutreachCampaignById ? localDb.getOutreachCampaignById(id, orgId) : null) ||
+                 (localDb.getCampaignById ? localDb.getCampaignById(id, orgId) : null);
 
-    if (!camp || ((camp as any).organizationId !== orgId && (camp as any).organization_id !== orgId)) {
+    if (!camp || isCampaignSoftDeleted(camp) || ((camp as any).organizationId !== orgId && (camp as any).organization_id !== orgId)) {
       return res.status(404).json({ error: 'Campaign not found in this workspace or access denied.' });
     }
     res.json({ success: true, campaign: camp });
@@ -9884,10 +9971,11 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
     }
 
     const { id } = req.params;
-    const camp = campaigns.find(c => c.id === id && ((c as any).organizationId === orgId || (c as any).organization_id === orgId)) ||
-                 (localDb.getOutreachCampaignById ? localDb.getOutreachCampaignById(id, orgId) : null);
+    const camp = campaigns.find(c => !isCampaignSoftDeleted(c) && c.id === id && ((c as any).organizationId === orgId || (c as any).organization_id === orgId)) ||
+                 (localDb.getOutreachCampaignById ? localDb.getOutreachCampaignById(id, orgId) : null) ||
+                 (localDb.getCampaignById ? localDb.getCampaignById(id, orgId) : null);
 
-    if (!camp || ((camp as any).organizationId !== orgId && (camp as any).organization_id !== orgId)) {
+    if (!camp || isCampaignSoftDeleted(camp) || ((camp as any).organizationId !== orgId && (camp as any).organization_id !== orgId)) {
       return res.status(404).json({ error: 'Campaign not found in this workspace or access denied.' });
     }
 
@@ -9901,8 +9989,8 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
     res.json({ success: true, campaign: camp });
   });
 
-  // Delete Campaign (Tenant Isolated)
-  app.delete('/api/v1/campaigns/:id', (req, res) => {
+  // Delete Campaign (Tenant Isolated, Soft Deletion)
+  app.delete('/api/v1/campaigns/:id', async (req, res) => {
     const user = getAuthenticatedUser(req);
     if (!user) {
       return res.status(401).json({ error: 'Unauthorized. Authentication token required.' });
@@ -9917,14 +10005,70 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
     }
 
     const { id } = req.params;
-    const campIndex = campaigns.findIndex(c => c.id === id && ((c as any).organizationId === orgId || (c as any).organization_id === orgId));
-    if (campIndex === -1) {
+    const memCamp = campaigns.find(c => c.id === id && ((c as any).organizationId === orgId || (c as any).organization_id === orgId));
+    const localOutreachCamp = localDb.getOutreachCampaignById(id, orgId, undefined, true);
+    const localGenCamp = localDb.getCampaignById(id, orgId, undefined, true);
+    const targetCamp = localOutreachCamp || localGenCamp || memCamp;
+
+    if (!targetCamp) {
       return res.status(404).json({ error: 'Campaign not found in this workspace or access denied.' });
     }
+    if (isCampaignSoftDeleted(targetCamp)) {
+      return res.status(404).json({ error: 'Campaign has already been deleted.', alreadyDeleted: true });
+    }
 
-    campaigns.splice(campIndex, 1);
+    const statusUpper = String((targetCamp as any).status || 'DRAFT').toUpperCase();
+    const activeStatuses = new Set(['ACTIVE', 'RUNNING', 'PROCESSING']);
+    if (activeStatuses.has(statusUpper)) {
+      return res.status(400).json({
+        error: `Campaign "${targetCamp.name}" is currently ${statusUpper}. Pause it before deleting.`
+      });
+    }
+
+    const delRes = localDb.softDeleteOutreachCampaign(id, orgId, user.id);
+    if (!delRes.deleted && memCamp) {
+      (memCamp as any).previousStatus = memCamp.status;
+      (memCamp as any).status = 'DELETED';
+      (memCamp as any).deletedAt = new Date().toISOString();
+      (memCamp as any).deletedBy = user.id;
+    }
+    campaigns = campaigns.filter(c => c.id !== id);
     saveDb();
-    res.json({ success: true, message: 'Campaign deleted successfully.' });
+
+    const now = new Date().toISOString();
+    await outreachWorker.context.logEvent({
+      id: `evt_del_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      organizationId: orgId,
+      campaignId: id,
+      eventType: 'campaign_deleted',
+      details: {
+        campaignName: targetCamp.name,
+        previousStatus: statusUpper,
+        deletedByUserId: user.id,
+        deletedByEmail: user.email,
+        cancelledQueueCount: delRes.cancelledQueueCount
+      },
+      createdAt: now
+    });
+    localDb.addAuditLog({
+      id: `audit_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      organizationId: orgId,
+      userId: user.id,
+      userEmail: user.email,
+      action: 'CAMPAIGN_DELETED',
+      resourceType: 'CAMPAIGN',
+      resourceId: id,
+      details: `Deleted campaign "${targetCamp.name}" (previous status: ${statusUpper}, cancelled ${delRes.cancelledQueueCount} pending queue item(s)).`,
+      createdAt: now
+    });
+
+    res.json({
+      success: true,
+      campaignId: id,
+      deletedAt: delRes.deletedAt || now,
+      cancelledQueueCount: delRes.cancelledQueueCount,
+      message: `Campaign "${targetCamp.name}" deleted successfully.`
+    });
   });
 
   // =========================================================================
@@ -10089,27 +10233,37 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
         }
       }
 
-      // 4. Strict tenant-verified LocalDB retrieval
-      const localOutreachCamps = localDb.getOutreachCampaigns(orgId).filter(c => c.organizationId === orgId);
-      const localGeneralCamps = (localDb.getCampaigns ? localDb.getCampaigns(orgId) : []).filter((c: any) => (c.organizationId === orgId || c.organization_id === orgId));
+      // 4. Strict tenant-verified LocalDB retrieval (and exclude soft-deleted campaigns)
+      const localAllOutreach = localDb.getOutreachCampaigns(orgId, undefined, true);
+      const localAllGeneral = localDb.getCampaigns ? localDb.getCampaigns(orgId, undefined, true) : [];
+      const deletedCampaignIds = new Set<string>();
+      localAllOutreach.forEach(c => {
+        if (isCampaignSoftDeleted(c)) deletedCampaignIds.add(c.id);
+      });
+      localAllGeneral.forEach((c: any) => {
+        if (isCampaignSoftDeleted(c)) deletedCampaignIds.add(c.id);
+      });
+
+      const localOutreachCamps = localAllOutreach.filter(c => c.organizationId === orgId && !isCampaignSoftDeleted(c) && !deletedCampaignIds.has(c.id));
+      const localGeneralCamps = localAllGeneral.filter((c: any) => (c.organizationId === orgId || c.organization_id === orgId) && !isCampaignSoftDeleted(c) && !deletedCampaignIds.has(c.id));
       const localQueue = localDb.getOutreachQueue(orgId).filter(q => q.organizationId === orgId);
       const localReplies = localDb.getOutreachReplies(orgId).filter(r => r.organizationId === orgId);
 
-      // Merge campaigns strictly verifying tenant identity
+      // Merge campaigns strictly verifying tenant identity and excluding soft-deleted records
       const campMap = new Map();
       dbCampaigns.forEach(c => {
-        if (c.organizationId === orgId) {
+        if (c.organizationId === orgId && !isCampaignSoftDeleted(c) && !deletedCampaignIds.has(c.id)) {
           campMap.set(c.id, c);
         }
       });
       localOutreachCamps.forEach(c => {
-        if (c.organizationId === orgId && !campMap.has(c.id)) {
+        if (c.organizationId === orgId && !isCampaignSoftDeleted(c) && !deletedCampaignIds.has(c.id) && !campMap.has(c.id)) {
           campMap.set(c.id, c);
         }
       });
       localGeneralCamps.forEach((c: any) => {
         const campOrg = c.organizationId || c.organization_id;
-        if (campOrg === orgId && !campMap.has(c.id)) {
+        if (campOrg === orgId && !isCampaignSoftDeleted(c) && !deletedCampaignIds.has(c.id) && !campMap.has(c.id)) {
           let targetLeadIds: string[] = [];
           if (c.targetAudience) {
             try {
@@ -10347,8 +10501,8 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
       campaignId,
       stepNumber: idx + 1,
       delayDays: Number(s.delayDays) || (idx === 0 ? 0 : 2),
-      subjectTemplate: s.subjectTemplate || s.subject || 'Quick question regarding SalesPilot',
-      bodyTemplate: s.bodyTemplate || s.body || 'Hi {{first_name}},\n\nWould love to connect.',
+      subjectTemplate: normalizePlaceholders(s.subjectTemplate || s.subject || 'Quick question regarding {{Company}}'),
+      bodyTemplate: normalizePlaceholders(s.bodyTemplate || s.body || 'Hi {{FirstName}},\n\nWould love to connect.\n\nBest,\n{{Signature}}'),
       createdAt: now,
       updatedAt: now
     }));
@@ -10436,7 +10590,9 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
     }
   });
 
-  // Delete DRAFT Outreach Campaign (Draft only, never running or with sent messages)
+  const inFlightCampaignDeletions = new Set<string>();
+
+  // Delete Outreach Campaign (Soft Delete with Pending Queue Cancellation, Tenant Isolation & Audit Logging)
   app.delete('/api/v1/outreach/campaigns/:campaignId', async (req, res) => {
     const user = getAuthenticatedUser(req);
     if (!user) return res.status(401).json({ error: 'Unauthorized. Authentication token required.' });
@@ -10448,51 +10604,210 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
     }
 
     const { campaignId } = req.params;
-    const campaign = localDb.getOutreachCampaignById(campaignId, orgId);
-    if (!campaign) {
-      return res.status(404).json({ error: 'Campaign not found or access denied.' });
+    const deletionLockKey = `${orgId}:${campaignId}`;
+    if (inFlightCampaignDeletions.has(deletionLockKey)) {
+      return res.status(409).json({ error: 'Campaign deletion is already in progress.', inProgress: true });
     }
 
-    // Rule: Must be DRAFT only
-    if (campaign.status !== 'DRAFT') {
-      return res.status(400).json({ error: 'Only DRAFT campaigns can be deleted. Active, paused, or running campaigns cannot be deleted.' });
-    }
-
-    // Rule: Never allow deletion if already running or has sent messages
-    const queue = localDb.getOutreachQueue(orgId);
-    const campQueue = queue.filter(q => q.campaignId === campaignId);
-    const hasSentOrActiveMessages = campQueue.some(q => q.status === 'SENT' || q.status === 'PROCESSING' || q.status === 'WAITING' || q.status === 'QUEUED');
-    if (hasSentOrActiveMessages) {
-      return res.status(400).json({ error: 'Cannot delete a campaign that has sent messages or active queue items.' });
-    }
-
+    inFlightCampaignDeletions.add(deletionLockKey);
     try {
-      localDb.deleteOutreachCampaign(campaignId, orgId);
+      let campaign: any =
+        localDb.getOutreachCampaignById(campaignId, orgId, undefined, true) ||
+        localDb.getCampaignById(campaignId, orgId, undefined, true) ||
+        campaigns.find(c => c.id === campaignId && ((c as any).organizationId === orgId || (c as any).organization_id === orgId));
 
       const supabase = getSupabaseClient();
-      if (supabase) {
+      if (!campaign && supabase) {
         try {
-          await supabase.from('campaigns').delete().eq('id', campaignId).eq('organization_id', orgId);
-          await supabase.from('outreach_campaigns').delete().eq('id', campaignId).eq('organization_id', orgId);
-          await supabase.from('outreach_steps').delete().eq('campaign_id', campaignId).eq('organization_id', orgId);
-        } catch (dbErr) {
-          console.warn('[OUTREACH API SUPABASE DELETE NOTICE]', dbErr);
+          const { data: sbOc } = await supabase
+            .from('outreach_campaigns')
+            .select('*')
+            .eq('id', campaignId)
+            .eq('organization_id', orgId)
+            .maybeSingle();
+          if (sbOc) {
+            campaign = {
+              id: sbOc.id,
+              organizationId: sbOc.organization_id,
+              name: sbOc.name,
+              status: sbOc.status,
+              deletedAt: sbOc.deleted_at,
+              deletedBy: sbOc.deleted_by
+            };
+          } else {
+            const { data: sbCamp } = await supabase
+              .from('campaigns')
+              .select('*')
+              .eq('id', campaignId)
+              .eq('organization_id', orgId)
+              .maybeSingle();
+            if (sbCamp) {
+              campaign = {
+                id: sbCamp.id,
+                organizationId: sbCamp.organization_id,
+                name: sbCamp.name,
+                status: sbCamp.status,
+                deletedAt: sbCamp.deleted_at,
+                deletedBy: sbCamp.deleted_by
+              };
+            }
+          }
+        } catch {
+          // ignore
         }
       }
+
+      if (!campaign || (campaign.organizationId && campaign.organizationId !== orgId && campaign.organization_id !== orgId)) {
+        return res.status(404).json({ error: 'Campaign not found or access denied.' });
+      }
+
+      if (isCampaignSoftDeleted(campaign)) {
+        return res.status(404).json({ error: 'Campaign has already been deleted.', alreadyDeleted: true });
+      }
+
+      const previousStatus = String(campaign.status || 'DRAFT').toUpperCase();
+      // Support deleting Draft, Scheduled, Paused, Completed (COMPLETED/SENT/PARTIALLY_SENT), and Failed (FAILED/CANCELLED/STOPPED) campaigns.
+      const deletableStatuses = new Set([
+        'DRAFT',
+        'SCHEDULED',
+        'PAUSED',
+        'COMPLETED',
+        'SENT',
+        'PARTIALLY_SENT',
+        'FAILED',
+        'CANCELLED',
+        'STOPPED'
+      ]);
+      if (!deletableStatuses.has(previousStatus)) {
+        return res.status(400).json({
+          error: `Campaigns with status "${campaign.status}" cannot be deleted while actively running. Pause the campaign first before deleting.`
+        });
+      }
+
+      const now = new Date().toISOString();
+
+      // Soft delete locally + cancel pending/queued/waiting/processing queue items atomically
+      const softDeleteResult = localDb.softDeleteOutreachCampaign(campaignId, orgId, user.id);
+      if (!softDeleteResult.deleted && !softDeleteResult.alreadyDeleted) {
+        // Persist a soft-deleted tombstone locally when campaign originated solely from Supabase or in-memory array
+        localDb.saveOutreachCampaign(
+          {
+            id: campaignId,
+            organizationId: orgId,
+            name: campaign.name || 'Campaign',
+            status: 'DELETED',
+            previousStatus: campaign.status,
+            targetLeadIds: campaign.targetLeadIds || [],
+            dailyLimit: campaign.dailyLimit || 20,
+            createdAt: campaign.createdAt || now,
+            updatedAt: now,
+            deletedAt: now,
+            deletedBy: user.id
+          },
+          []
+        );
+      }
+
+      // Also ensure in-memory campaigns list excludes the deleted campaign
+      campaigns = campaigns.filter(c => c.id !== campaignId);
+      saveDb();
+
+      let supabaseCancelledCount = 0;
+      if (supabase) {
+        try {
+          // 1. Cancel all pending/active queue items in Supabase to prevent future emails from sending
+          const { data: cancelledQueueRows } = await supabase
+            .from('outreach_queue')
+            .update({
+              status: 'CANCELLED',
+              locked_at: null,
+              error: `Campaign "${campaign.name}" was deleted by user.`,
+              updated_at: now
+            })
+            .eq('campaign_id', campaignId)
+            .eq('organization_id', orgId)
+            .in('status', ['QUEUED', 'WAITING', 'PROCESSING'])
+            .select('id');
+          if (Array.isArray(cancelledQueueRows)) {
+            supabaseCancelledCount = cancelledQueueRows.length;
+          }
+
+          // 2. Soft-delete in campaigns & outreach_campaigns (gracefully falling back if deleted_at column missing)
+          const { error: campUpdErr } = await supabase
+            .from('campaigns')
+            .update({ deleted_at: now, deleted_by: user.id, status: 'DELETED', updated_at: now })
+            .eq('id', campaignId)
+            .eq('organization_id', orgId);
+          if (campUpdErr) {
+            await supabase
+              .from('campaigns')
+              .update({ status: 'DELETED', updated_at: now })
+              .eq('id', campaignId)
+              .eq('organization_id', orgId);
+          }
+
+          const { error: ocUpdErr } = await supabase
+            .from('outreach_campaigns')
+            .update({ deleted_at: now, deleted_by: user.id, status: 'DELETED', updated_at: now })
+            .eq('id', campaignId)
+            .eq('organization_id', orgId);
+          if (ocUpdErr) {
+            await supabase
+              .from('outreach_campaigns')
+              .update({ status: 'DELETED', updated_at: now })
+              .eq('id', campaignId)
+              .eq('organization_id', orgId);
+          }
+          // NOTE: Do NOT delete outreach_messages, outreach_replies, Gmail threads, or CRM leads.
+        } catch (dbErr) {
+          console.warn('[OUTREACH API SUPABASE SOFT DELETE NOTICE]', dbErr);
+        }
+      }
+
+      const totalCancelledQueue = Math.max(softDeleteResult.cancelledQueueCount, supabaseCancelledCount);
 
       await outreachWorker.context.logEvent({
         id: `evt_del_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
         organizationId: orgId,
         campaignId,
         eventType: 'campaign_deleted',
-        details: { campaignName: campaign.name },
-        createdAt: new Date().toISOString()
+        details: {
+          campaignName: campaign.name,
+          previousStatus,
+          deletedAt: now,
+          deletedByUserId: user.id,
+          deletedByEmail: user.email,
+          cancelledQueueCount: totalCancelledQueue,
+          softDeleted: true
+        },
+        createdAt: now
       });
 
-      res.json({ success: true, message: `Campaign "${campaign.name}" deleted successfully.` });
+      localDb.addAuditLog({
+        id: `audit_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        organizationId: orgId,
+        userId: user.id,
+        userEmail: user.email,
+        action: 'CAMPAIGN_DELETED',
+        resourceType: 'CAMPAIGN',
+        resourceId: campaignId,
+        details: `Soft-deleted campaign "${campaign.name}" (status: ${previousStatus}, cancelled ${totalCancelledQueue} pending queue item(s)). CRM leads and message history preserved.`,
+        createdAt: now
+      });
+
+      res.json({
+        success: true,
+        campaignId,
+        deletedAt: softDeleteResult.deletedAt || now,
+        previousStatus,
+        cancelledQueueCount: totalCancelledQueue,
+        message: `Campaign "${campaign.name}" deleted successfully.`
+      });
     } catch (err: any) {
       console.error('[OUTREACH DELETE CAMPAIGN ERROR]', err);
       res.status(500).json({ error: 'Failed to delete campaign.' });
+    } finally {
+      inFlightCampaignDeletions.delete(deletionLockKey);
     }
   });
 
@@ -10767,6 +11082,10 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
     }
 
     const { campaignId } = req.params;
+    const campaign = localDb.getOutreachCampaignById(campaignId, orgId);
+    if (!campaign) {
+      return res.status(404).json({ error: 'Campaign not found or access denied.' });
+    }
     localDb.updateOutreachCampaignStatus(campaignId, 'PAUSED', orgId);
     
     const supabase = getSupabaseClient();
@@ -11088,18 +11407,50 @@ Respond in EXPLICIT JSON format with EXACTLY the following structure (do not inc
             : 'Your Gmail authorization has expired or been revoked. Please reconnect your Google account.'
         });
       }
-      const testSubject = subject || 'SalesPilot Outreach Engine Connection Test';
-      const testBody = body || `<div style="font-family: sans-serif; padding: 20px;">
+      let senderProfile = await outreachWorker.context.getSenderProfile?.(canonicalIdentity.organizationId, canonicalIdentity.userId);
+      const effectiveSender: SenderProfileContext = {
+        senderDisplayName: senderProfile?.senderDisplayName || gmailAcc.fullName || user.fullName || 'Sales Representative',
+        senderJobTitle: senderProfile?.senderJobTitle || 'Sales Representative',
+        businessName: senderProfile?.businessName || user.companyName || 'SalesPilot',
+        website: senderProfile?.website || '',
+        signature: senderProfile?.signature || '',
+        senderEmail: gmailAcc.email
+      };
+
+      const rawSubject = subject || 'SalesPilot Outreach Engine Connection Test';
+      const rawBody = body || `<div style="font-family: sans-serif; padding: 20px;">
         <h2>SalesPilot Outreach Test</h2>
         <p>This is a test outreach message sent from SalesPilot Outreach Engine.</p>
         <p>Sender Account: <strong>${gmailAcc.email}</strong></p>
       </div>`;
 
+      const mockLead: Partial<Lead> = {
+        id: 'lead_test_recipient',
+        organizationId: canonicalIdentity.organizationId,
+        firstName: 'Test',
+        lastName: 'Recipient',
+        name: 'Test Recipient',
+        email: recipientEmail,
+        company: 'SalesPilot Test Lab',
+        industry: 'Technology',
+        city: 'Global'
+      };
+
+      const renderedSubject = renderPersonalizedCopy(rawSubject, mockLead, { sender: effectiveSender, allowCompanyFallback: true }).text;
+      const renderedBody = renderPersonalizedCopy(rawBody, mockLead, { sender: effectiveSender, allowCompanyFallback: true }).text;
+
+      if (hasUnresolvedRequiredPlaceholders(renderedSubject) || hasUnresolvedRequiredPlaceholders(renderedBody)) {
+        return res.status(400).json({
+          error: 'Test email contains unresolved placeholders that could not be rendered.'
+        });
+      }
+
       const result = await outreachWorker.context.sendGmailMessage(
         gmailAcc,
         recipientEmail,
-        testSubject,
-        testBody
+        renderedSubject,
+        renderedBody,
+        { senderDisplayName: effectiveSender.senderDisplayName }
       );
 
       // Audit Record logging
@@ -11174,12 +11525,12 @@ Step Number: ${stepNum} (Step 1: Core Value Proposition & Pain Point, Step 2: Ge
 Custom Focus/Instructions: ${prompt || 'Concise 3-4 sentences, clear value proposition, frictionless question CTA.'}
 
 Use variable placeholders strictly:
-{{first_name}}, {{last_name}}, {{company}}, {{job_title}}, {{industry}}
+{{FirstName}}, {{LastName}}, {{Company}}, {{JobTitle}}, {{Industry}}, {{Signature}}
 
 Return JSON strictly:
 {
-  "subject": "Concise high-open-rate subject line with {{first_name}} or {{company}}",
-  "body": "Natural, 3-4 sentence value-packed outreach body ending with a soft friction-free question CTA."
+  "subject": "Concise high-open-rate subject line with {{FirstName}} or {{Company}}",
+  "body": "Natural, 3-4 sentence value-packed outreach body ending with a soft friction-free question CTA and Best,\n{{Signature}}"
 }`;
 
       const response = await ai.models.generateContent({
@@ -11191,20 +11542,20 @@ Return JSON strictly:
       if (response && response.text) {
         const parsed = JSON.parse(response.text.trim());
         return res.json({
-          subject: parsed.subject || `Quick question regarding {{company}}`,
-          body: parsed.body || `Hi {{first_name}},\n\nI came across {{company}} and noticed your work in {{industry}}.\n\nWould you be open to a quick 5-minute chat to discuss how we can assist with your outbound pipeline?\n\nBest regards,\n${user.fullName || 'Sales Team'}`
+          subject: normalizePlaceholders(parsed.subject || `Quick question regarding {{Company}}`),
+          body: normalizePlaceholders(parsed.body || `Hi {{FirstName}},\n\nI came across {{Company}} and noticed your work in {{Industry}}.\n\nWould you be open to a quick 5-minute chat to discuss how we can assist with your outbound pipeline?\n\nBest regards,\n{{Signature}}`)
         });
       }
 
       res.json({
-        subject: 'Quick question regarding {{company}}',
-        body: `Hi {{first_name}},\n\nI came across {{company}} and noticed your focus in {{industry}}.\n\nWould you be open to a quick 5-minute conversation this week?\n\nBest,\n${user.fullName || 'Sales Team'}`
+        subject: 'Quick question regarding {{Company}}',
+        body: `Hi {{FirstName}},\n\nI came across {{Company}} and noticed your focus in {{Industry}}.\n\nWould you be open to a quick 5-minute conversation this week?\n\nBest,\n{{Signature}}`
       });
     } catch (err: any) {
       console.error('[AI GENERATE OUTREACH ERROR]', err);
       res.json({
-        subject: 'Quick question regarding {{company}}',
-        body: `Hi {{first_name}},\n\nI came across {{company}} and noticed your focus in {{industry}}.\n\nWould you be open to a quick 5-minute conversation this week?\n\nBest,\n${user.fullName || 'Sales Team'}`
+        subject: 'Quick question regarding {{Company}}',
+        body: `Hi {{FirstName}},\n\nI came across {{Company}} and noticed your focus in {{Industry}}.\n\nWould you be open to a quick 5-minute conversation this week?\n\nBest,\n{{Signature}}`
       });
     }
   });
@@ -11761,15 +12112,15 @@ The copywriting must be extremely premium, professional, crisp, tailored to thei
       const fallbackResponse = {
         coldEmail: {
           subject: `Outbound scaling strategy for ${targetCompany}`,
-          variationA: `Hi ${targetName},\n\nI was reviewing ${targetCompany}'s digital footprint in ${targetIndustry} and noticed your team is working on enterprise solutions.\n\nAt your size of ${targetSize}, one of the primary constraints is likely ${targetPainPoints}. We specialize in helping ${targetBizType} firms build custom automated multi-channel sequences.\n\nWould you be open to a 10-minute demo on Tuesday at 11 AM IST to see how we automate meetings inside ${targetCountry}?\n\nWarmly,\nSoham Kharat\nSalesPilot AI`,
-          variationB: `Hey ${targetName},\n\nHope you are doing great! ${targetTitle}s in ${targetIndustry} often find themselves wasting hours on manual LinkedIn messaging. At ${targetCompany}, your team has better things to focus on.\n\nWe build an automated Outreach Engine that helps resolve ${targetPainPoints}.\n\nLet me know if we can share our 3-step blueprint. Is next Tuesday open?\n\nBest,\nSoham`
+          variationA: `Hi ${targetName},\n\nI was reviewing ${targetCompany}'s digital footprint in ${targetIndustry} and noticed your team is working on enterprise solutions.\n\nAt your size of ${targetSize}, one of the primary constraints is likely ${targetPainPoints}. We specialize in helping ${targetBizType} firms build custom automated multi-channel sequences.\n\nWould you be open to a 10-minute demo on Tuesday at 11 AM IST to see how we automate meetings inside ${targetCountry}?\n\nWarmly,\n${senderName}`,
+          variationB: `Hey ${targetName},\n\nHope you are doing great! ${targetTitle}s in ${targetIndustry} often find themselves wasting hours on manual LinkedIn messaging. At ${targetCompany}, your team has better things to focus on.\n\nWe build an automated Outreach Engine that helps resolve ${targetPainPoints}.\n\nLet me know if we can share our 3-step blueprint. Is next Tuesday open?\n\nBest,\n${senderName}`
         },
         linkedinMessage: {
           variationA: `Hi ${targetName}, loved ${targetCompany}'s focus on innovation in ${targetCountry}. As ${targetTitle}, do you guys face challenges with ${targetPainPoints}? Would love to connect and share some automation insights.`,
           variationB: `Hey ${targetName} - noticed you manage sales operations at ${targetCompany}. We help ${targetBizType} companies automate inbound funnels and bypass low reply rates. Let's connect!`
         },
         whatsappMessage: {
-          variationA: `Hello ${targetName}, Soham from SalesPilot here. I was impressed by ${targetCompany}'s website (${targetWebsite}). I know ${targetTitle}s are busy, but would you be open to a short WhatsApp voice note regarding solving ${targetPainPoints}?`,
+          variationA: `Hello ${targetName}, ${senderName} here. I was impressed by ${targetCompany}'s website (${targetWebsite}). I know ${targetTitle}s are busy, but would you be open to a short WhatsApp voice note regarding solving ${targetPainPoints}?`,
           variationB: `Hi ${targetName}! Just sent you an email regarding custom outreach pipelines. Wanted to drop a quick ping here. Would you be open to a brief call this week?`
         },
         followUpMessage: {

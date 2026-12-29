@@ -15,8 +15,8 @@ const defaultTemplates = [
     title: 'The "Problem Solver" Framework',
     channel: 'EMAIL',
     category: 'SaaS',
-    subject: 'A better way to solve {pain_point} at {company}',
-    body: "Hi {first_name},\n\nI noticed you are managing things as {title} at {company}.\n\nMany companies in {industry} struggle with {pain_point}, which wastes hours of productive engineering time.\n\nWe built SalesPilot to solve exactly this constraint. Would you be open to a 10-minute preview next Tuesday?\n\nWarmly,\nSoham Kharat",
+    subject: 'A better way to solve {{PainPoint}} at {{Company}}',
+    body: "Hi {{FirstName}},\n\nI noticed you are managing things as {{JobTitle}} at {{Company}}.\n\nMany companies in {{Industry}} struggle with scaling outbound sequences, which wastes hours of productive engineering time.\n\nWe built {{SenderCompany}} to solve exactly this constraint. Would you be open to a 10-minute preview next Tuesday?\n\nWarmly,\n{{Signature}}",
     rating: 4.9
   },
   {
@@ -25,7 +25,7 @@ const defaultTemplates = [
     channel: 'LINKEDIN',
     category: 'Marketing Agency',
     subject: '',
-    body: "Hi {first_name}, loved {company}'s focus on high-ticket client acquisition campaigns in India. As {title}, do you guys face challenges with scale or deliverability? Let's connect and share insights.",
+    body: "Hi {{FirstName}}, loved {{Company}}'s focus on high-ticket client acquisition campaigns. As {{JobTitle}}, do you face challenges with scale or deliverability? Let's connect and share insights.",
     rating: 4.8
   },
   {
@@ -34,7 +34,7 @@ const defaultTemplates = [
     channel: 'WHATSAPP',
     category: 'Technology',
     subject: '',
-    body: "Hi {first_name}! Soham from SalesPilot here. I was impressed by {company}'s website and wanted to check if you are still looking to automate your outbound sequences? Open to a 5-minute sync this week?",
+    body: "Hi {{FirstName}}! {{SenderFirstName}} from {{SenderCompany}} here. I was impressed by {{Company}}'s website and wanted to check if you are still looking to automate your outbound sequences? Open to a 5-minute sync this week?",
     rating: 4.7
   },
   {
@@ -42,8 +42,8 @@ const defaultTemplates = [
     title: 'B2B Agency Growth Script',
     channel: 'EMAIL',
     category: 'Marketing Agency',
-    subject: 'Outbound pipeline review for {company}',
-    body: "Hey {first_name},\n\nI was looking at {company}'s branding portfolios on Behance/LinkedIn and noticed you guys are scaling fast.\n\nAt your size, manual sequence creation is likely causing outbound bottlenecks. We helped a similar agency scale to ₹20 Lakh in bookings using AI automation.\n\nLet me know if we can share our 3-step playbook. Open for a call next week?\n\nBest,\nSoham",
+    subject: 'Outbound pipeline review for {{Company}}',
+    body: "Hey {{FirstName}},\n\nI was looking at {{Company}}'s work and noticed your team is scaling fast.\n\nAt your size, manual sequence creation is likely causing outbound bottlenecks. We helped similar firms scale their pipeline using intelligent outreach automation.\n\nLet me know if we can share our 3-step playbook. Open for a call next week?\n\nBest,\n{{SenderName}}",
     rating: 4.9
   },
   {
@@ -52,7 +52,7 @@ const defaultTemplates = [
     channel: 'LINKEDIN',
     category: 'Recruitment',
     subject: '',
-    body: "Hi {first_name}, your profile as {title} at {company} stands out. We are expanding our senior engineering division and looking for builders of automated orchestration engines. Would love to connect and share details.",
+    body: "Hi {{FirstName}}, your profile as {{JobTitle}} at {{Company}} stands out. We are expanding our senior engineering division and looking for builders of automated orchestration engines. Would love to connect and share details.",
     rating: 4.6
   },
   {
@@ -61,7 +61,7 @@ const defaultTemplates = [
     channel: 'WHATSAPP',
     category: 'Real Estate',
     subject: '',
-    body: "Hello {first_name}! Just wanted to follow up on our last conversation regarding prime office plots in Bangalore. We have 2 slots remaining with custom flexible pricing. Let me know if you would like me to lock a site-visit slot.",
+    body: "Hello {{FirstName}}! Just wanted to follow up on our last conversation regarding prime office plots in Bangalore. We have 2 slots remaining with custom flexible pricing. Let me know if you would like me to lock a site-visit slot.",
     rating: 4.8
   }
 ];
