@@ -103,15 +103,15 @@ export async function runDashboardBootResilienceTests() {
     assert.deepStrictEqual(nullParsed, { ok: false });
   });
 
-  await test('App.tsx removes blocking seed message, adds timeouts, Retry UI, and preserves CRM state on partial failure', () => {
+  await test('App.tsx removes blocking seed message, yellow popup banner, and retry screen while preserving timeouts and CRM state', () => {
     const appSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
     assert.strictEqual(appSrc.includes('Compiling sleek layout & seed records...'), false);
+    assert.strictEqual(appSrc.includes('Workspace initialization is taking longer than expected'), false, 'Yellow popup banner must not exist in App.tsx');
+    assert.strictEqual(appSrc.includes('Loading workspace records...'), false, 'Blocking retry screen must not exist in App.tsx');
+    assert.strictEqual(appSrc.includes('Open Dashboard'), false, 'Blocking retry screen Open Dashboard button must not exist in App.tsx');
     assert.ok(appSrc.includes('DASHBOARD_FETCH_TIMEOUT_MS'), 'App.tsx must use bounded fetch timeout');
-    assert.ok(appSrc.includes('DASHBOARD_BOOT_FALLBACK_MS'), 'App.tsx must have bounded boot fallback timer');
     assert.ok(appSrc.includes('createDeduplicatedRunner'), 'App.tsx must deduplicate concurrent preload calls');
-    assert.ok(appSrc.includes('Open Dashboard'), 'Loading screen must allow opening dashboard shell on timeout');
     assert.ok(appSrc.includes('if (leadsOut.ok)'), 'Leads state must only update when leads fetch succeeded');
-    assert.ok(appSrc.includes('Existing records were preserved.'), 'Banner must clearly inform user records were preserved');
   });
 
   await test('AuthContext.tsx bounds auth initialization, prevents deadlocks in onAuthStateChange, and preserves strict logout when unauthenticated', () => {

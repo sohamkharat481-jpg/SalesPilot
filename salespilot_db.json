@@ -310,7 +310,7 @@
       "companyName": "SalesPilot Test Company",
       "role": "OWNER",
       "organizationId": "org_flow_test_alpha",
-      "createdAt": "2026-12-22T18:50:15.201Z"
+      "createdAt": "2026-12-29T18:59:02.545Z"
     },
     {
       "id": "usr_flow_test_beta",
@@ -319,7 +319,7 @@
       "companyName": "Acme Beta Corp",
       "role": "OWNER",
       "organizationId": "org_flow_test_beta",
-      "createdAt": "2026-12-22T18:50:15.201Z"
+      "createdAt": "2026-12-29T18:59:02.545Z"
     },
     {
       "id": "usr_owner_1795360387564",
@@ -444,7 +444,7 @@
       "organizationId": "org_acme_corp_101",
       "isFounder": false,
       "subscriptionStatus": "ACTIVE",
-      "createdAt": "2026-12-22T18:50:17.265Z"
+      "createdAt": "2026-12-29T18:59:05.229Z"
     },
     {
       "id": "usr_prod_cust_a_1795360387582",
@@ -22714,6 +22714,353 @@
       "organizationId": "org_async_reg_1797965420952",
       "role": "CLIENT",
       "createdAt": "2026-12-22T18:50:20.952Z"
+    },
+    {
+      "id": "usr_ver_a",
+      "email": "usera@calling.com",
+      "fullName": "User A",
+      "companyName": "Company A",
+      "industry": "SaaS",
+      "role": "OWNER",
+      "organizationId": "org_call_ver_1_1798570737988",
+      "tier": "ENTERPRISE",
+      "subscriptionStatus": "ACTIVE",
+      "isFounder": false,
+      "isVerified": true,
+      "createdAt": "2026-12-29T18:58:57.988Z"
+    },
+    {
+      "id": "usr_ver_b",
+      "email": "userb@calling.com",
+      "fullName": "User B",
+      "companyName": "Company A",
+      "industry": "SaaS",
+      "role": "MEMBER",
+      "organizationId": "org_call_ver_1_1798570737988",
+      "tier": "ENTERPRISE",
+      "subscriptionStatus": "ACTIVE",
+      "isFounder": false,
+      "isVerified": true,
+      "createdAt": "2026-12-29T18:58:57.989Z"
+    },
+    {
+      "id": "usr_ver_c",
+      "email": "userc@calling.com",
+      "fullName": "User C",
+      "companyName": "Company B",
+      "industry": "SaaS",
+      "role": "OWNER",
+      "organizationId": "org_call_ver_2_1798570737988",
+      "tier": "ENTERPRISE",
+      "subscriptionStatus": "ACTIVE",
+      "isFounder": false,
+      "isVerified": true,
+      "createdAt": "2026-12-29T18:58:57.989Z"
+    },
+    {
+      "id": "usr_dial_x",
+      "email": "userX@dial.com",
+      "fullName": "Dialer X",
+      "companyName": "Company X",
+      "industry": "SaaS",
+      "role": "OWNER",
+      "organizationId": "org_dial_x_1798570738315",
+      "tier": "ENTERPRISE",
+      "subscriptionStatus": "ACTIVE",
+      "isFounder": false,
+      "isVerified": true,
+      "createdAt": "2026-12-29T18:58:58.315Z"
+    },
+    {
+      "id": "usr_dial_y",
+      "email": "userY@dial.com",
+      "fullName": "Dialer Y",
+      "companyName": "Company Y",
+      "industry": "SaaS",
+      "role": "MEMBER",
+      "organizationId": "org_dial_y_1798570738315",
+      "tier": "ENTERPRISE",
+      "subscriptionStatus": "ACTIVE",
+      "isFounder": false,
+      "isVerified": true,
+      "createdAt": "2026-12-29T18:58:58.315Z"
+    },
+    {
+      "id": "usr_edesy_1",
+      "email": "user1@edesytest.com",
+      "fullName": "Alice Dialer",
+      "companyName": "Acme Sales",
+      "industry": "B2B SaaS",
+      "role": "OWNER",
+      "organizationId": "org_edesy_1_1798570738574",
+      "tier": "ENTERPRISE",
+      "subscriptionStatus": "ACTIVE",
+      "isFounder": false,
+      "isVerified": true,
+      "createdAt": "2026-12-29T18:58:58.574Z"
+    },
+    {
+      "id": "usr_edesy_2",
+      "email": "user2@edesytest.com",
+      "fullName": "Bob Competitor",
+      "companyName": "Rival Corp",
+      "industry": "B2B SaaS",
+      "role": "MEMBER",
+      "organizationId": "org_edesy_2_1798570738574",
+      "tier": "ENTERPRISE",
+      "subscriptionStatus": "ACTIVE",
+      "isFounder": false,
+      "isVerified": true,
+      "createdAt": "2026-12-29T18:58:58.574Z"
+    },
+    {
+      "id": "usr_gcal_conn_a",
+      "email": "usera@gcalconn.com",
+      "fullName": "User A Calendar",
+      "companyName": "Company A",
+      "industry": "SaaS",
+      "role": "OWNER",
+      "organizationId": "org_gcal_conn_test_1798570738892",
+      "tier": "ENTERPRISE",
+      "subscriptionStatus": "ACTIVE",
+      "isFounder": false,
+      "isVerified": true,
+      "createdAt": "2026-12-29T18:58:58.892Z"
+    },
+    {
+      "id": "usr_gcal_conn_b",
+      "email": "userb@gcalconn.com",
+      "fullName": "User B Calendar",
+      "companyName": "Company A",
+      "industry": "MEMBER",
+      "organizationId": "org_gcal_conn_test_1798570738892",
+      "tier": "ENTERPRISE",
+      "subscriptionStatus": "ACTIVE",
+      "isFounder": false,
+      "isVerified": true,
+      "createdAt": "2026-12-29T18:58:58.892Z"
+    },
+    {
+      "id": "usr_billing_test_1798570739873",
+      "email": "customer@company.com",
+      "organizationId": "org_billing_test_1798570739873",
+      "tier": "GROWTH",
+      "role": "OWNER",
+      "subscriptionStatus": "ACTIVE"
+    },
+    {
+      "id": "usr_cust_1798570740398",
+      "email": "customer@test.com",
+      "organizationId": "org_admin_test_1798570740398",
+      "role": "MEMBER",
+      "tier": "GROWTH",
+      "subscriptionStatus": "ACTIVE"
+    },
+    {
+      "id": "usr_expired_trial_1798570740921",
+      "email": "expired.trial@example.com",
+      "organizationId": "org_expired_trial_1798570740921",
+      "tier": "GROWTH",
+      "role": "MEMBER",
+      "subscriptionStatus": "ACTIVE"
+    },
+    {
+      "id": "usr_alpha_1798570741470",
+      "email": "alpha.owner.1798570741470@alpha.com",
+      "fullName": "Alpha Owner",
+      "organizationId": "org_test_alpha_1798570741470",
+      "role": "OWNER",
+      "tier": "STARTER"
+    },
+    {
+      "id": "usr_beta_1798570741470",
+      "email": "beta.viewer.1798570741470@beta.com",
+      "fullName": "Beta Viewer",
+      "organizationId": "org_test_beta_1798570741470",
+      "role": "VIEWER",
+      "tier": "GROWTH"
+    },
+    {
+      "id": "usr_owner_1798570743345",
+      "email": "owner_1798570743345@alphasoftware.io",
+      "fullName": "Alpha Owner",
+      "companyName": "Alpha Software Corp",
+      "industry": "Enterprise Software",
+      "tier": "ENTERPRISE",
+      "role": "OWNER",
+      "organizationId": "org_campaign_alpha_1798570743345",
+      "createdAt": "2026-12-29T18:59:03.437Z"
+    },
+    {
+      "id": "usr_admin_1798570743345",
+      "email": "admin_1798570743345@alphasoftware.io",
+      "fullName": "Alpha Admin",
+      "companyName": "Alpha Software Corp",
+      "industry": "Enterprise Software",
+      "tier": "ENTERPRISE",
+      "role": "ADMIN",
+      "organizationId": "org_campaign_alpha_1798570743345",
+      "createdAt": "2026-12-29T18:59:03.438Z"
+    },
+    {
+      "id": "usr_manager_1798570743345",
+      "email": "manager_1798570743345@alphasoftware.io",
+      "fullName": "Alpha Manager",
+      "companyName": "Alpha Software Corp",
+      "industry": "Enterprise Software",
+      "tier": "ENTERPRISE",
+      "role": "MANAGER",
+      "organizationId": "org_campaign_alpha_1798570743345",
+      "createdAt": "2026-12-29T18:59:03.438Z"
+    },
+    {
+      "id": "usr_sales_1798570743345",
+      "email": "sales_1798570743345@alphasoftware.io",
+      "fullName": "Alpha Sales Rep",
+      "companyName": "Alpha Software Corp",
+      "industry": "Enterprise Software",
+      "tier": "ENTERPRISE",
+      "role": "SALES",
+      "organizationId": "org_campaign_alpha_1798570743345",
+      "createdAt": "2026-12-29T18:59:03.438Z"
+    },
+    {
+      "id": "usr_viewer_1798570743345",
+      "email": "viewer_1798570743345@alphasoftware.io",
+      "fullName": "Alpha Viewer",
+      "companyName": "Alpha Software Corp",
+      "industry": "Enterprise Software",
+      "tier": "ENTERPRISE",
+      "role": "VIEWER",
+      "organizationId": "org_campaign_alpha_1798570743345",
+      "createdAt": "2026-12-29T18:59:03.438Z"
+    },
+    {
+      "id": "usr_client_1798570743345",
+      "email": "client_1798570743345@alphasoftware.io",
+      "fullName": "Alpha Client Portal",
+      "companyName": "Alpha Software Corp",
+      "industry": "Enterprise Software",
+      "tier": "ENTERPRISE",
+      "role": "CLIENT",
+      "organizationId": "org_campaign_alpha_1798570743345",
+      "createdAt": "2026-12-29T18:59:03.438Z"
+    },
+    {
+      "id": "usr_super_1798570743345",
+      "email": "superadmin_1798570743345@alphasoftware.io",
+      "fullName": "Alpha Super Admin",
+      "companyName": "Alpha Software Corp",
+      "industry": "Enterprise Software",
+      "tier": "ENTERPRISE",
+      "role": "SUPER_ADMIN",
+      "organizationId": "org_campaign_alpha_1798570743345",
+      "createdAt": "2026-12-29T18:59:03.438Z"
+    },
+    {
+      "id": "usr_beta_1798570743345",
+      "email": "beta_1798570743345@betamarketing.co",
+      "fullName": "Beta Rep",
+      "companyName": "Beta Marketing LLC",
+      "industry": "Marketing Agency",
+      "tier": "PROFESSIONAL",
+      "role": "SALES",
+      "organizationId": "org_campaign_beta_1798570743345",
+      "createdAt": "2026-12-29T18:59:03.438Z"
+    },
+    {
+      "id": "usr_client_a_1798570744607",
+      "email": "client_a_1798570744607@apexgrowth.com",
+      "fullName": "Arjun Verma",
+      "companyName": "Apex Growth Solutions",
+      "industry": "Consulting & B2B Services",
+      "tier": "GROWTH",
+      "role": "CLIENT",
+      "organizationId": "org_client_a_1798570744607",
+      "subscriptionStatus": "ACTIVE",
+      "createdAt": "2026-12-29T18:59:04.646Z"
+    },
+    {
+      "id": "usr_client_b_1798570744607",
+      "email": "client_b_1798570744607@zenithlogistics.in",
+      "fullName": "Kavita Patel",
+      "companyName": "Zenith Logistics Ltd",
+      "industry": "Supply Chain",
+      "tier": "GROWTH",
+      "role": "CLIENT",
+      "organizationId": "org_client_b_1798570744607",
+      "subscriptionStatus": "ACTIVE",
+      "createdAt": "2026-12-29T18:59:04.791Z"
+    },
+    {
+      "id": "usr_prod_cust_a_1798570745337",
+      "email": "alex.chen_1798570745337@vertexai-demo.com",
+      "fullName": "Alex Chen",
+      "companyName": "Vertex Solutions",
+      "industry": "Cloud & AI SaaS",
+      "tier": "PROFESSIONAL",
+      "role": "CLIENT",
+      "organizationId": "org_prod_cust_a_1798570745337",
+      "isFounder": false,
+      "subscriptionStatus": "ACTIVE",
+      "createdAt": "2026-12-29T18:59:05.337Z"
+    },
+    {
+      "id": "usr_prod_cust_b_1798570745337",
+      "email": "marcus_1798570745337@rivalcorp.com",
+      "fullName": "Marcus Vance",
+      "companyName": "Rival Corp",
+      "industry": "Consulting",
+      "tier": "ENTERPRISE",
+      "role": "CLIENT",
+      "organizationId": "org_prod_cust_b_1798570745337",
+      "isFounder": false,
+      "subscriptionStatus": "ACTIVE",
+      "createdAt": "2026-12-29T18:59:05.600Z"
+    },
+    {
+      "id": "usr_verify_unlock_1798570745690",
+      "email": "customer_1798570745690@verify.com",
+      "organizationId": "org_verify_unlock_1798570745690",
+      "tier": "GROWTH",
+      "subscriptionStatus": "ACTIVE",
+      "role": "CLIENT"
+    },
+    {
+      "id": "usr_oauth_replay_1798570748005",
+      "email": "oauth_replay@test.com",
+      "organizationId": "org_oauth_replay",
+      "role": "CLIENT"
+    },
+    {
+      "id": "usr_bearerless_1798570748104",
+      "email": "bearerless@test.com",
+      "organizationId": "org_bearerless",
+      "role": "CLIENT"
+    },
+    {
+      "id": "usr_async_a_1798570748004",
+      "email": "usera_1798570748004@tenant-a.com",
+      "fullName": "Alice Tenant A",
+      "organizationId": "org_async_a_1798570748004",
+      "role": "CLIENT",
+      "createdAt": "2026-12-29T18:59:08.189Z"
+    },
+    {
+      "id": "usr_async_b_1798570748004",
+      "email": "userb_1798570748004@tenant-b.com",
+      "fullName": "Bob Tenant B",
+      "organizationId": "org_async_b_1798570748004",
+      "role": "CLIENT",
+      "createdAt": "2026-12-29T18:59:08.372Z"
+    },
+    {
+      "id": "usr_async_reg_1798570754575",
+      "email": "async.reg.1798570754575@test.com",
+      "fullName": "Async Reg User",
+      "organizationId": "org_async_reg_1798570754575",
+      "role": "CLIENT",
+      "createdAt": "2026-12-29T18:59:14.575Z"
     }
   ],
   "organizations": [
@@ -22838,7 +23185,7 @@
       "name": "Competitor Inc",
       "companyName": "Competitor Inc",
       "industry": "Logistics",
-      "createdAt": "2026-12-22T18:50:17.266Z"
+      "createdAt": "2026-12-29T18:59:05.229Z"
     },
     {
       "id": "org_prod_cust_a_1795360387582",
@@ -29424,6 +29771,112 @@
       "tier": "GROWTH",
       "status": "ACTIVE",
       "createdAt": "2026-12-22T18:50:20.996Z"
+    },
+    {
+      "id": "org_billing_test_1798570739873",
+      "name": "Canonical Billing Org",
+      "tier": "GROWTH",
+      "plan": "GROWTH"
+    },
+    {
+      "id": "org_admin_test_1798570740398",
+      "name": "Test Payment Org",
+      "tier": "GROWTH",
+      "plan": "GROWTH"
+    },
+    {
+      "id": "org_expired_trial_1798570740921",
+      "name": "Expired Trial Org",
+      "tier": "GROWTH",
+      "plan": "GROWTH"
+    },
+    {
+      "id": "org_secondary_2",
+      "name": "Secondary Org",
+      "ownerId": "usr_multi_org_123"
+    },
+    {
+      "id": "org_test_alpha_1798570741470",
+      "name": "Alpha Corp",
+      "tier": "STARTER"
+    },
+    {
+      "id": "org_test_beta_1798570741470",
+      "name": "Beta Corp",
+      "tier": "GROWTH"
+    },
+    {
+      "id": "org_campaign_alpha_1798570743345",
+      "name": "Alpha Software Corp",
+      "companyName": "Alpha Software Corp",
+      "industry": "Enterprise Software",
+      "domain": "alphasoftware.io",
+      "createdAt": "2026-12-29T18:59:03.345Z"
+    },
+    {
+      "id": "org_campaign_beta_1798570743345",
+      "name": "Beta Marketing LLC",
+      "companyName": "Beta Marketing LLC",
+      "industry": "Marketing Agency",
+      "domain": "betamarketing.co",
+      "createdAt": "2026-12-29T18:59:03.402Z"
+    },
+    {
+      "id": "org_client_a_1798570744607",
+      "name": "Apex Growth Solutions",
+      "companyName": "Apex Growth Solutions",
+      "industry": "Consulting & B2B Services",
+      "domain": "apexgrowth.com",
+      "createdAt": "2026-12-29T18:59:04.607Z"
+    },
+    {
+      "id": "org_client_b_1798570744607",
+      "name": "Zenith Logistics Ltd",
+      "companyName": "Zenith Logistics Ltd",
+      "industry": "Supply Chain",
+      "domain": "zenithlogistics.in",
+      "createdAt": "2026-12-29T18:59:04.741Z"
+    },
+    {
+      "id": "org_prod_cust_a_1798570745337",
+      "name": "Vertex Solutions",
+      "companyName": "Vertex Solutions",
+      "industry": "Cloud & AI SaaS",
+      "domain": "vertexai-demo.com",
+      "ownerId": "usr_prod_cust_a_1798570745337",
+      "createdAt": "2026-12-29T18:59:05.337Z"
+    },
+    {
+      "id": "org_prod_cust_b_1798570745337",
+      "name": "Rival Corp",
+      "companyName": "Rival Corp",
+      "industry": "Consulting",
+      "ownerId": "usr_prod_cust_b_1798570745337",
+      "createdAt": "2026-12-29T18:59:05.600Z"
+    },
+    {
+      "id": "org_async_a_1798570748004",
+      "name": "Tenant A Workspace",
+      "ownerId": "usr_async_a_1798570748004",
+      "tier": "GROWTH",
+      "status": "ACTIVE",
+      "createdAt": "2026-12-29T18:59:08.289Z"
+    },
+    {
+      "id": "org_async_b_1798570748004",
+      "name": "Tenant B Workspace",
+      "ownerId": "usr_async_b_1798570748004",
+      "tier": "STARTER",
+      "status": "ACTIVE",
+      "createdAt": "2026-12-29T18:59:08.411Z"
+    },
+    {
+      "id": "org_async_reg_1798570754575",
+      "name": "Async Reg Org",
+      "ownerId": "usr_async_reg_1798570754575",
+      "tier": "GROWTH",
+      "status": "ACTIVE",
+      "createdAt": "2026-12-29T18:59:14.683Z"
     }
   ],
   "teamMembers": [
@@ -34706,6 +35159,86 @@
       "role": "CLIENT",
       "status": "ACTIVE",
       "createdAt": "2026-12-22T18:50:16.948Z"
+    },
+    {
+      "id": "tm_owner_1798570743345",
+      "organizationId": "org_campaign_alpha_1798570743345",
+      "userId": "usr_owner_1798570743345",
+      "fullName": "Alpha Owner",
+      "email": "owner_1798570743345@alphasoftware.io",
+      "role": "OWNER",
+      "status": "ACTIVE",
+      "createdAt": "2026-12-29T18:59:03.790Z"
+    },
+    {
+      "id": "tm_admin_1798570743345",
+      "organizationId": "org_campaign_alpha_1798570743345",
+      "userId": "usr_admin_1798570743345",
+      "fullName": "Alpha Admin",
+      "email": "admin_1798570743345@alphasoftware.io",
+      "role": "ADMIN",
+      "status": "ACTIVE",
+      "createdAt": "2026-12-29T18:59:03.828Z"
+    },
+    {
+      "id": "tm_manager_1798570743345",
+      "organizationId": "org_campaign_alpha_1798570743345",
+      "userId": "usr_manager_1798570743345",
+      "fullName": "Alpha Manager",
+      "email": "manager_1798570743345@alphasoftware.io",
+      "role": "MANAGER",
+      "status": "ACTIVE",
+      "createdAt": "2026-12-29T18:59:03.897Z"
+    },
+    {
+      "id": "tm_sales_1798570743345",
+      "organizationId": "org_campaign_alpha_1798570743345",
+      "userId": "usr_sales_1798570743345",
+      "fullName": "Alpha Sales Rep",
+      "email": "sales_1798570743345@alphasoftware.io",
+      "role": "SALES",
+      "status": "ACTIVE",
+      "createdAt": "2026-12-29T18:59:03.970Z"
+    },
+    {
+      "id": "tm_viewer_1798570743345",
+      "organizationId": "org_campaign_alpha_1798570743345",
+      "userId": "usr_viewer_1798570743345",
+      "fullName": "Alpha Viewer",
+      "email": "viewer_1798570743345@alphasoftware.io",
+      "role": "VIEWER",
+      "status": "ACTIVE",
+      "createdAt": "2026-12-29T18:59:04.005Z"
+    },
+    {
+      "id": "tm_client_1798570743345",
+      "organizationId": "org_campaign_alpha_1798570743345",
+      "userId": "usr_client_1798570743345",
+      "fullName": "Alpha Client Portal",
+      "email": "client_1798570743345@alphasoftware.io",
+      "role": "CLIENT",
+      "status": "ACTIVE",
+      "createdAt": "2026-12-29T18:59:04.085Z"
+    },
+    {
+      "id": "tm_client_a_1798570744607",
+      "organizationId": "org_client_a_1798570744607",
+      "userId": "usr_client_a_1798570744607",
+      "fullName": "Arjun Verma",
+      "email": "client_a_1798570744607@apexgrowth.com",
+      "role": "CLIENT",
+      "status": "ACTIVE",
+      "createdAt": "2026-12-29T18:59:04.705Z"
+    },
+    {
+      "id": "tm_client_b_1798570744607",
+      "organizationId": "org_client_b_1798570744607",
+      "userId": "usr_client_b_1798570744607",
+      "fullName": "Kavita Patel",
+      "email": "client_b_1798570744607@zenithlogistics.in",
+      "role": "CLIENT",
+      "status": "ACTIVE",
+      "createdAt": "2026-12-29T18:59:04.829Z"
     }
   ],
   "leads": [
@@ -34747,24 +35280,24 @@
     },
     {
       "id": "lead_alpha_01",
-      "organizationId": "org_alpha_1797965414744",
-      "userId": "usr_alpha_1797965414744",
+      "organizationId": "org_alpha_1798570741872",
+      "userId": "usr_alpha_1798570741872",
       "name": "Alpha Target",
       "email": "target@alpha.com",
       "company": "Alpha Corp",
       "status": "NEW",
-      "createdAt": "2026-12-22T18:50:14.744Z",
+      "createdAt": "2026-12-29T18:59:01.872Z",
       "assignedToId": "usr_alpha_1797965414744"
     },
     {
       "id": "lead_beta_01",
-      "organizationId": "org_beta_1797965414744",
-      "userId": "usr_beta_1797965414744",
+      "organizationId": "org_beta_1798570741872",
+      "userId": "usr_beta_1798570741872",
       "name": "Beta Target",
       "email": "target@beta.com",
       "company": "Beta Corp",
       "status": "NEW",
-      "createdAt": "2026-12-22T18:50:14.744Z",
+      "createdAt": "2026-12-29T18:59:01.872Z",
       "assignedToId": "usr_beta_1797965414744"
     },
     {
@@ -59218,7 +59751,273 @@
       "tags": [],
       "notesList": [],
       "timelineList": [],
-      "tasksList": []
+      "tasksList": [],
+      "isShared": true
+    },
+    {
+      "id": "lead_a_1798570738648",
+      "organizationId": "org_test_iso_1798570738648",
+      "userId": "usr_iso_a_1798570738648",
+      "name": "Alice Prospect",
+      "email": "alice@prospect.com",
+      "company": "Alice Co",
+      "status": "NEW",
+      "createdAt": "2026-12-29T18:58:58.648Z"
+    },
+    {
+      "id": "lead_b_1798570738704",
+      "organizationId": "org_test_iso_1798570738648",
+      "userId": "usr_iso_b_1798570738648",
+      "name": "Bob Prospect",
+      "email": "bob@prospect.com",
+      "company": "Bob Corp",
+      "status": "NEW",
+      "createdAt": "2026-12-29T18:58:58.704Z"
+    },
+    {
+      "id": "lead_a_1798570741470",
+      "organizationId": "org_test_alpha_1798570741470",
+      "name": "Lead Alpha"
+    },
+    {
+      "id": "lead_b_1798570741470",
+      "organizationId": "org_test_beta_1798570741470",
+      "name": "Lead Beta"
+    },
+    {
+      "id": "lead_crm_smoke_1798570742110",
+      "organizationId": "org_alpha_1798570741872",
+      "userId": "usr_alpha_1798570741872",
+      "name": "Priya Sharma",
+      "email": "priya.sharma@techscale.in",
+      "company": "TechScale India",
+      "status": "CONTACTED",
+      "createdAt": "2026-12-29T18:59:02.110Z"
+    },
+    {
+      "id": "lead_alpha_01_1798570742638",
+      "userId": "usr_flow_test_alpha",
+      "organizationId": "org_flow_test_alpha",
+      "firstName": "Vikram",
+      "lastName": "Malhotra",
+      "name": "Vikram Malhotra",
+      "email": "vikram.m@techcorp.in",
+      "company": "TechCorp India",
+      "title": "Chief Technology Officer",
+      "status": "NEW",
+      "industry": "Information Technology",
+      "country": "India",
+      "createdAt": "2026-12-29T18:59:02.638Z"
+    },
+    {
+      "id": "lead_alpha_02_1798570742638",
+      "userId": "usr_flow_test_alpha",
+      "organizationId": "org_flow_test_alpha",
+      "firstName": "Priya",
+      "lastName": "Sharma",
+      "name": "Priya Sharma",
+      "email": "priya.s@fintechscale.com",
+      "company": "FintechScale",
+      "title": "Head of Growth",
+      "status": "NEW",
+      "industry": "Financial Services",
+      "country": "India",
+      "createdAt": "2026-12-29T18:59:02.638Z"
+    },
+    {
+      "id": "lead_alpha_03_1798570742638",
+      "userId": "usr_flow_test_alpha",
+      "organizationId": "org_flow_test_alpha",
+      "firstName": "Ananya",
+      "lastName": "Iyer",
+      "name": "Ananya Iyer",
+      "email": "ananya@globalanalytics.co",
+      "company": "Global Analytics",
+      "title": "VP of Operations",
+      "status": "NEW",
+      "industry": "Analytics",
+      "country": "India",
+      "createdAt": "2026-12-29T18:59:02.638Z"
+    },
+    {
+      "id": "lead_filt_01_1798570742989",
+      "userId": "usr_flow_test_alpha",
+      "organizationId": "org_flow_test_alpha",
+      "firstName": "Rahul",
+      "lastName": "Verma",
+      "name": "Rahul Verma",
+      "email": "rahul@apexcloud.io",
+      "company": "Apex Cloud",
+      "title": "Founder & CEO",
+      "status": "NEW",
+      "campaignId": "camp_target_verified",
+      "createdAt": "2026-12-29T18:59:02.989Z"
+    },
+    {
+      "id": "lead_filt_02_1798570742989",
+      "userId": "usr_flow_test_alpha",
+      "organizationId": "org_flow_test_alpha",
+      "firstName": "Sneha",
+      "lastName": "Reddy",
+      "name": "Sneha Reddy",
+      "email": "sneha@cloudscale.net",
+      "company": "CloudScale",
+      "title": "VP of Marketing",
+      "status": "CONTACTED",
+      "campaignId": "camp_q4_enterprise",
+      "createdAt": "2026-12-29T18:59:02.989Z"
+    },
+    {
+      "id": "lead_filt_03_1798570742989",
+      "userId": "usr_flow_test_alpha",
+      "organizationId": "org_flow_test_alpha",
+      "firstName": "Rohan",
+      "lastName": "Mehta",
+      "name": "Rohan Mehta",
+      "email": "rohan@fintechapex.com",
+      "company": "Fintech Apex",
+      "title": "Sales Director",
+      "status": "INTERESTED",
+      "campaignId": "camp_q4_midmarket",
+      "createdAt": "2026-12-29T18:59:02.989Z"
+    },
+    {
+      "id": "lead_filt_04_1798570742989",
+      "userId": "usr_flow_test_alpha",
+      "organizationId": "org_flow_test_alpha",
+      "firstName": "Deepak",
+      "lastName": "Patel",
+      "name": "Deepak Patel",
+      "email": "deepak@unassignedco.org",
+      "company": "Unassigned Co",
+      "title": "Co-Founder",
+      "status": "NEW",
+      "campaignId": "camp_target_verified",
+      "createdAt": "2026-12-29T18:59:02.989Z"
+    },
+    {
+      "id": "lead_foreign_1798570743227",
+      "userId": "usr_flow_test_beta",
+      "organizationId": "org_flow_test_beta",
+      "firstName": "Foreign",
+      "lastName": "User",
+      "name": "Foreign User",
+      "email": "foreign@othercorp.com",
+      "company": "Other Corp",
+      "title": "Director",
+      "status": "NEW",
+      "createdAt": "2026-12-29T18:59:03.227Z"
+    },
+    {
+      "id": "ld_alpha_1798570743345",
+      "organizationId": "org_campaign_alpha_1798570743345",
+      "userId": "usr_sales_1798570743345",
+      "name": "Priya Sharma",
+      "company": "TechCorp India",
+      "email": "priya@techcorp.in",
+      "status": "NEW",
+      "createdAt": "2026-12-29T18:59:04.302Z"
+    },
+    {
+      "id": "ld_beta_1798570743345",
+      "organizationId": "org_campaign_beta_1798570743345",
+      "userId": "usr_beta_1798570743345",
+      "name": "Rajesh Gupta",
+      "company": "Beta Industries",
+      "email": "rajesh@betaind.com",
+      "status": "NEW",
+      "createdAt": "2026-12-29T18:59:04.369Z"
+    },
+    {
+      "id": "ld_client_a_1798570744607",
+      "organizationId": "org_client_a_1798570744607",
+      "userId": "usr_client_a_1798570744607",
+      "name": "Vikram Mehta",
+      "company": "Mehta Global",
+      "email": "vikram@mehtaglobal.com",
+      "status": "NEW",
+      "createdAt": "2026-12-29T18:59:04.881Z"
+    },
+    {
+      "id": "ld_client_b_1798570744607",
+      "organizationId": "org_client_b_1798570744607",
+      "userId": "usr_client_b_1798570744607",
+      "name": "Suresh Raina",
+      "company": "Raina Logistics",
+      "email": "suresh@rainalogistics.com",
+      "status": "NEW",
+      "createdAt": "2026-12-29T18:59:05.101Z"
+    },
+    {
+      "id": "lead_a1_1798570745337",
+      "name": "Jordan Lee",
+      "company": "Apex Networks",
+      "email": "jordan@apexnetworks.io",
+      "phone": "+1 555-0192",
+      "status": "QUALIFIED",
+      "organizationId": "org_prod_cust_a_1798570745337",
+      "userId": "usr_prod_cust_a_1798570745337",
+      "notes": "Inbound demo request from product landing page.",
+      "isTest": false,
+      "isSimulated": false,
+      "createdAt": "2026-12-29T18:59:05.421Z"
+    },
+    {
+      "id": "lead_a2_1798570745337",
+      "name": "Sarah Connor",
+      "company": "Cyberdyne Systems",
+      "email": "sarah@cyberdyne.io",
+      "phone": "+1 555-0193",
+      "status": "IN_CONVERSATION",
+      "organizationId": "org_prod_cust_a_1798570745337",
+      "userId": "usr_prod_cust_a_1798570745337",
+      "notes": "Follow-up requested after initial outreach sequence.",
+      "isTest": false,
+      "isSimulated": false,
+      "createdAt": "2026-12-29T18:59:05.421Z"
+    },
+    {
+      "id": "lead_a_1798570748004_1",
+      "organizationId": "org_async_a_1798570748004",
+      "userId": "usr_async_a_1798570748004",
+      "firstName": "Lead",
+      "lastName": "A1",
+      "company": "Fintech Corp 1",
+      "email": "contact1@fintech1.in",
+      "status": "NEW",
+      "createdAt": "2026-12-29T18:59:08.524Z"
+    },
+    {
+      "id": "lead_a_1798570748004_2",
+      "organizationId": "org_async_a_1798570748004",
+      "userId": "usr_async_a_1798570748004",
+      "firstName": "Lead",
+      "lastName": "A2",
+      "company": "Fintech Corp 2",
+      "email": "contact2@fintech2.in",
+      "status": "NEW",
+      "createdAt": "2026-12-29T18:59:08.599Z"
+    },
+    {
+      "id": "lead_a_1798570748004_3",
+      "organizationId": "org_async_a_1798570748004",
+      "userId": "usr_async_a_1798570748004",
+      "firstName": "Lead",
+      "lastName": "A3",
+      "company": "Fintech Corp 3",
+      "email": "contact3@fintech3.in",
+      "status": "NEW",
+      "createdAt": "2026-12-29T18:59:08.638Z"
+    },
+    {
+      "id": "lead_no_email_1798570754575",
+      "organizationId": "org_async_reg_1798570754575",
+      "company": "Zenith Diagnostics Mumbai",
+      "email": "",
+      "emailStatus": "EMAIL_NOT_FOUND",
+      "emailSource": "NONE",
+      "status": "NEW",
+      "createdAt": "2026-12-29T18:59:15.192Z"
     }
   ],
   "campaigns": [
@@ -62876,6 +63675,61 @@
       "deletedBy": "usr_verif_alpha_1798028704594",
       "previousStatus": "SCHEDULED",
       "updatedAt": "2026-12-23T12:25:04.749Z"
+    },
+    {
+      "id": "camp_crm_smoke_1798570742187",
+      "organizationId": "org_alpha_1798570741872",
+      "userId": "usr_alpha_1798570741872",
+      "name": "Q3 SaaS Outreach",
+      "status": "ACTIVE",
+      "template": "Hi {{name}}, loved your work at {{company}}.",
+      "leadCount": 1,
+      "sentCount": 0,
+      "openCount": 0,
+      "replyCount": 0,
+      "createdAt": "2026-12-29T18:59:02.187Z"
+    },
+    {
+      "id": "camp_alpha_1798570743345",
+      "name": "Enterprise Outbound Q4",
+      "targetAudience": "[\"ld_alpha_1798570743345\"]",
+      "status": "ACTIVE",
+      "steps": [
+        {
+          "id": "step_camp_alpha_1798570743345_1",
+          "stepNumber": 1,
+          "type": "EMAIL",
+          "subject": "Accelerate Enterprise Sales with SalesPilot",
+          "bodyTemplate": "Hi {{first_name}}, let us discuss pipeline automation.",
+          "delayDays": 0
+        }
+      ],
+      "totalSent": 0,
+      "totalOpened": 0,
+      "totalReplied": 0,
+      "createdAt": "2026-12-29T18:59:04.405Z",
+      "organizationId": "org_campaign_alpha_1798570743345"
+    },
+    {
+      "id": "camp_client_a_1798570744607",
+      "name": "Apex Strategic Outbound",
+      "targetAudience": "[\"ld_client_a_1798570744607\"]",
+      "status": "ACTIVE",
+      "steps": [
+        {
+          "id": "step_camp_client_a_1798570744607_1",
+          "stepNumber": 1,
+          "type": "EMAIL",
+          "subject": "Exploring synergies with Apex Growth",
+          "bodyTemplate": "Hi Vikram, let us connect regarding scalable sales infrastructure.",
+          "delayDays": 0
+        }
+      ],
+      "totalSent": 0,
+      "totalOpened": 0,
+      "totalReplied": 0,
+      "createdAt": "2026-12-29T18:59:04.919Z",
+      "organizationId": "org_client_a_1798570744607"
     }
   ],
   "deals": [
@@ -66574,6 +67428,62 @@
       "value": 500000,
       "stage": "NEGOTIATION",
       "createdAt": "2026-12-22T18:50:17.089Z"
+    },
+    {
+      "id": "deal_a_1798570738771",
+      "organizationId": "org_deal_iso_1798570738771",
+      "userId": "usr_deal_a_1798570738771",
+      "title": "Enterprise Contract A",
+      "value": 50000,
+      "stage": "PROPOSAL",
+      "createdAt": "2026-12-29T18:58:58.771Z"
+    },
+    {
+      "id": "deal_b_1798570738806",
+      "organizationId": "org_deal_iso_1798570738771",
+      "userId": "usr_deal_b_1798570738771",
+      "title": "SMB Contract B",
+      "value": 5000,
+      "stage": "QUALIFICATION",
+      "createdAt": "2026-12-29T18:58:58.806Z"
+    },
+    {
+      "id": "deal_alpha_01",
+      "organizationId": "org_alpha_1798570741872",
+      "userId": "usr_alpha_1798570741872",
+      "title": "Alpha Enterprise Contract",
+      "value": 150000,
+      "stage": "PROPOSAL",
+      "status": "OPEN",
+      "leadId": "lead_alpha_01",
+      "probability": 70,
+      "contactName": "Alpha Target",
+      "companyName": "Alpha Corp",
+      "createdAt": "2026-12-29T18:59:02.003Z"
+    },
+    {
+      "id": "deal_beta_01",
+      "organizationId": "org_beta_1798570741872",
+      "userId": "usr_beta_1798570741872",
+      "title": "Beta Mid-Market Contract",
+      "value": 50000,
+      "stage": "NEGOTIATION",
+      "status": "OPEN",
+      "leadId": "lead_beta_01",
+      "probability": 90,
+      "contactName": "Beta Target",
+      "companyName": "Beta Corp",
+      "createdAt": "2026-12-29T18:59:02.003Z"
+    },
+    {
+      "id": "deal_client_a_1798570744607",
+      "organizationId": "org_client_a_1798570744607",
+      "userId": "usr_client_a_1798570744607",
+      "leadId": "ld_client_a_1798570744607",
+      "title": "Mehta Global Enterprise Contract",
+      "value": 500000,
+      "stage": "NEGOTIATION",
+      "createdAt": "2026-12-29T18:59:05.008Z"
     }
   ],
   "appointments": [
@@ -71460,6 +72370,80 @@
       "organizationId": "org_prod_cust_a_1797965417335",
       "userId": "usr_prod_cust_a_1797965417335",
       "createdAt": "2026-12-22T18:50:17.475Z"
+    },
+    {
+      "id": "apt_conn_1",
+      "leadId": "lead_1",
+      "leadName": "Jane Smith",
+      "company": "Beta Corp",
+      "email": "jane@beta.com",
+      "dateTime": "2026-12-30T18:58:58.893Z",
+      "durationMins": 30,
+      "status": "SCHEDULED",
+      "meetingLink": "https://meet.google.com/xyz-uvwx-rst",
+      "notes": "Integration discussion",
+      "timezone": "Asia/Kolkata",
+      "googleSynced": true,
+      "reminderSent": false,
+      "timelineList": [],
+      "organizationId": "org_gcal_conn_test_1798570738892",
+      "userId": "usr_gcal_conn_a",
+      "googleEventId": "google_real_event_id_abc123",
+      "syncStatus": "SYNCED"
+    },
+    {
+      "id": "apt_legacy_mock",
+      "leadId": "lead_2",
+      "leadName": "Legacy Prospect",
+      "company": "Legacy Corp",
+      "email": "legacy@corp.com",
+      "dateTime": "2026-12-29T18:58:58.893Z",
+      "durationMins": 30,
+      "status": "SCHEDULED",
+      "meetingLink": "",
+      "notes": "Legacy note",
+      "timezone": "Asia/Kolkata",
+      "googleSynced": false,
+      "reminderSent": false,
+      "timelineList": [],
+      "organizationId": "org_gcal_conn_test_1798570738892",
+      "googleEventId": "",
+      "syncStatus": "PENDING_SYNC"
+    },
+    {
+      "id": "apt_failed_sync",
+      "leadId": "lead_3",
+      "leadName": "Failed Prospect",
+      "company": "Fail Corp",
+      "email": "fail@corp.com",
+      "dateTime": "2026-12-29T18:58:58.893Z",
+      "durationMins": 30,
+      "status": "SCHEDULED",
+      "meetingLink": "",
+      "notes": "Fail note",
+      "timezone": "Asia/Kolkata",
+      "googleSynced": false,
+      "reminderSent": false,
+      "timelineList": [],
+      "organizationId": "org_gcal_conn_test_1798570738892",
+      "googleEventId": "",
+      "syncStatus": "ERROR"
+    },
+    {
+      "id": "apt_prod_1798570745337",
+      "leadId": "lead_a1_1798570745337",
+      "title": "Product Demo with Apex Networks",
+      "attendeeName": "Jordan Lee",
+      "attendeeEmail": "jordan@apexnetworks.io",
+      "attendeeCompany": "Apex Networks",
+      "dateTime": "2026-12-30T18:59:05.521Z",
+      "durationMins": 30,
+      "status": "CONFIRMED",
+      "meetingLink": "https://meet.google.com/sp-live-demo",
+      "notes": "Google Calendar event with automated Meet link.",
+      "organizationId": "org_prod_cust_a_1798570745337",
+      "userId": "usr_prod_cust_a_1798570745337",
+      "createdAt": "2026-12-29T18:59:05.521Z"
     }
   ],
   "sessions": {
@@ -73316,6 +74300,33 @@
       "organizationId": "org_gcal_conn_test_1797965412918",
       "userId": "usr_invalid",
       "createdAt": "2026-12-22T18:50:12.918Z"
+    },
+    {
+      "email": "usera@gcalconn.com",
+      "fullName": "User A Calendar",
+      "accessToken": "mock_valid_token_a",
+      "refreshToken": "mock_refresh_token_a",
+      "expiresAt": "2026-12-29T19:58:58.892Z",
+      "status": "CONNECTED",
+      "organizationId": "org_gcal_conn_test_1798570738892",
+      "userId": "usr_gcal_conn_a",
+      "createdAt": "2026-12-29T18:58:58.892Z",
+      "calendarId": "primary",
+      "scopes": [
+        "https://www.googleapis.com/auth/calendar",
+        "https://www.googleapis.com/auth/calendar.events"
+      ],
+      "lastVerifiedAt": "2026-12-29T18:58:58.892Z"
+    },
+    {
+      "email": "invalid@gcalconn.com",
+      "fullName": "Invalid User",
+      "accessToken": "mock_invalid_token",
+      "expiresAt": "2026-12-29T19:58:58.893Z",
+      "status": "REAUTH_REQUIRED",
+      "organizationId": "org_gcal_conn_test_1798570738892",
+      "userId": "usr_invalid",
+      "createdAt": "2026-12-29T18:58:58.893Z"
     }
   ],
   "gmailAccounts": [
@@ -73346,7 +74357,7 @@
       "email": "user1_clean_test@example.com",
       "accessToken": "ya29.valid_test_access_token_12345",
       "refreshToken": "1//refresh_token_user1",
-      "expiresAt": "2026-12-22T19:50:19.564Z",
+      "expiresAt": "2026-12-29T19:59:08.870Z",
       "status": "CONNECTED",
       "scopes": [
         "https://www.googleapis.com/auth/gmail.send"
@@ -73359,7 +74370,7 @@
       "email": "unowned_test@example.com",
       "accessToken": "ya29.valid_test_access_token_12345",
       "refreshToken": "",
-      "expiresAt": "2026-12-22T19:50:19.564Z",
+      "expiresAt": "2026-12-29T19:59:08.870Z",
       "status": "CONNECTED"
     },
     {
@@ -73369,7 +74380,7 @@
       "email": "expired_no_refresh_test@example.com",
       "accessToken": "ya29.valid_test_access_token_12345",
       "refreshToken": "",
-      "expiresAt": "2026-12-22T17:50:19.564Z",
+      "expiresAt": "2026-12-29T17:59:08.870Z",
       "status": "CONNECTED"
     },
     {
@@ -73389,7 +74400,7 @@
       "email": "lacking_scopes_test@example.com",
       "accessToken": "ya29.valid_test_access_token_12345",
       "refreshToken": "1//valid_refresh_token",
-      "expiresAt": "2026-12-22T19:50:19.564Z",
+      "expiresAt": "2026-12-29T19:59:08.870Z",
       "status": "CONNECTED",
       "scopes": [
         "https://www.googleapis.com/auth/calendar.readonly"
@@ -73402,7 +74413,7 @@
       "email": "empty_scopes_test@example.com",
       "accessToken": "ya29.valid_test_access_token_12345",
       "refreshToken": "1//valid_refresh_token",
-      "expiresAt": "2026-12-22T19:50:19.564Z",
+      "expiresAt": "2026-12-29T19:59:08.870Z",
       "status": "CONNECTED",
       "scopes": []
     },
@@ -73413,7 +74424,7 @@
       "email": "string_scopes_test@example.com",
       "accessToken": "ya29.valid_test_access_token_12345",
       "refreshToken": "1//valid_refresh_token",
-      "expiresAt": "2026-12-22T19:50:19.564Z",
+      "expiresAt": "2026-12-29T19:59:08.870Z",
       "status": "CONNECTED",
       "scopes": "https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email"
     },
@@ -74716,6 +75727,26 @@
       "accessToken": "mock_token_b",
       "status": "CONNECTED",
       "connectedAt": "2026-12-22T18:50:17.226Z"
+    },
+    {
+      "id": "gm_acc_a_1798570744607",
+      "userId": "usr_client_a_1798570744607",
+      "organizationId": "org_client_a_1798570744607",
+      "email": "arjun.sales@apexgrowth.com",
+      "fullName": "Arjun Verma",
+      "accessToken": "mock_token_a",
+      "status": "CONNECTED",
+      "connectedAt": "2026-12-29T18:59:05.137Z"
+    },
+    {
+      "id": "gm_acc_b_1798570744607",
+      "userId": "usr_client_b_1798570744607",
+      "organizationId": "org_client_b_1798570744607",
+      "email": "kavita.outreach@zenithlogistics.in",
+      "fullName": "Kavita Patel",
+      "accessToken": "mock_token_b",
+      "status": "CONNECTED",
+      "connectedAt": "2026-12-29T18:59:05.192Z"
     }
   ],
   "aiCompanyResearch": [],
@@ -75229,6 +76260,12 @@
     {
       "id": "cp_1797965416516",
       "memberId": "tm_viewer_1797965415920",
+      "permissionId": "perm_manage_campaigns",
+      "allowed": false
+    },
+    {
+      "id": "cp_1798570744212",
+      "memberId": "tm_viewer_1798570743345",
       "permissionId": "perm_manage_campaigns",
       "allowed": false
     }
@@ -76837,6 +77874,30 @@
       "previousStatus": "SCHEDULED",
       "deletedAt": "2026-12-23T12:25:04.749Z",
       "deletedBy": "usr_verif_alpha_1798028704594"
+    },
+    {
+      "id": "camp_alpha_1798570743345",
+      "organizationId": "org_campaign_alpha_1798570743345",
+      "name": "Enterprise Outbound Q4",
+      "status": "ACTIVE",
+      "targetLeadIds": [
+        "ld_alpha_1798570743345"
+      ],
+      "dailyLimit": 25,
+      "createdAt": "2026-12-29T18:59:04.405Z",
+      "updatedAt": "2026-12-29T18:59:04.570Z"
+    },
+    {
+      "id": "camp_client_a_1798570744607",
+      "organizationId": "org_client_a_1798570744607",
+      "name": "Apex Strategic Outbound",
+      "status": "ACTIVE",
+      "targetLeadIds": [
+        "ld_client_a_1798570744607"
+      ],
+      "dailyLimit": 30,
+      "createdAt": "2026-12-29T18:59:04.919Z",
+      "updatedAt": "2026-12-29T18:59:04.972Z"
     }
   ],
   "outreachSteps": [
@@ -78302,6 +79363,28 @@
       "bodyTemplate": "Intro to {{Company}}",
       "createdAt": "2026-12-23T12:25:04.594Z",
       "updatedAt": "2026-12-23T12:25:04.594Z"
+    },
+    {
+      "id": "step_camp_alpha_1798570743345_1",
+      "organizationId": "org_campaign_alpha_1798570743345",
+      "campaignId": "camp_alpha_1798570743345",
+      "stepNumber": 1,
+      "delayDays": 0,
+      "subjectTemplate": "Accelerate Enterprise Sales with SalesPilot",
+      "bodyTemplate": "Hi {{first_name}}, let us discuss pipeline automation.",
+      "createdAt": "2026-12-29T18:59:04.405Z",
+      "updatedAt": "2026-12-29T18:59:04.405Z"
+    },
+    {
+      "id": "step_camp_client_a_1798570744607_1",
+      "organizationId": "org_client_a_1798570744607",
+      "campaignId": "camp_client_a_1798570744607",
+      "stepNumber": 1,
+      "delayDays": 0,
+      "subjectTemplate": "Exploring synergies with Apex Growth",
+      "bodyTemplate": "Hi Vikram, let us connect regarding scalable sales infrastructure.",
+      "createdAt": "2026-12-29T18:59:04.920Z",
+      "updatedAt": "2026-12-29T18:59:04.920Z"
     }
   ],
   "outreachQueue": [
@@ -80292,6 +81375,37 @@
       "details": "",
       "durationMs": 80,
       "createdAt": "2026-12-22T18:50:20.874Z"
+    },
+    {
+      "id": "log_vxtutboe1",
+      "runId": "run_knl3wpxqi",
+      "workflowId": "wf_email_filter",
+      "nodeId": "n_trigger",
+      "nodeType": "trigger",
+      "status": "SUCCESS",
+      "message": "Workflow \"WF Email Filter\" started by trigger: MANUAL",
+      "createdAt": "2026-12-29T18:59:14.179Z"
+    },
+    {
+      "id": "log_mdayitp2b",
+      "runId": "run_knl3wpxqi",
+      "workflowId": "wf_email_filter",
+      "status": "ERROR",
+      "message": "Workflow execution failed: Action \"Create\" failed: Skipped CRM lead creation: no usable email address available (EMAIL_NOT_FOUND).",
+      "durationMs": 193,
+      "createdAt": "2026-12-29T18:59:14.310Z"
+    },
+    {
+      "id": "log_nxdovd79m",
+      "runId": "run_knl3wpxqi",
+      "workflowId": "wf_email_filter",
+      "nodeId": "n_create",
+      "nodeType": "action",
+      "status": "ERROR",
+      "message": "Skipped CRM lead creation: no usable email address available (EMAIL_NOT_FOUND).",
+      "details": "",
+      "durationMs": 120,
+      "createdAt": "2026-12-29T18:59:14.430Z"
     }
   ],
   "scheduledJobs": [],
@@ -80355,6 +81469,83 @@
   "voiceCalls": [],
   "voiceCallEvents": [],
   "manualCallActivities": [
+    {
+      "id": "act_direct_edesy_1798570738611",
+      "source": "DIRECT_DIAL",
+      "organizationId": "org_edesy_1_1798570738574",
+      "userId": "usr_edesy_1",
+      "callingNumberId": "cn_1798570738575_arpzk",
+      "callingNumber": "+15551234567",
+      "callingNumberSnapshot": "+15551234567",
+      "phoneNumber": "+15559876543",
+      "destinationNumber": "+15559876543",
+      "contactName": "Charlie Client",
+      "companyName": "Client Org",
+      "notes": "Initial intro call",
+      "direction": "OUTBOUND",
+      "activityType": "PHONE_CALL",
+      "status": "QUEUED",
+      "provider": "EDESY",
+      "providerCallId": "edesy_call_live_789456",
+      "providerName": "Edesy",
+      "createdAt": "2026-12-29T18:58:58.611Z",
+      "auditHistory": [
+        {
+          "timestamp": "2026-12-29T18:58:58.611Z",
+          "action": "INITIATED",
+          "actorId": "usr_edesy_1",
+          "details": "Call initiated from SalesPilot device dialer to +15559876543"
+        }
+      ]
+    },
+    {
+      "id": "act_direct_test_1798570738377",
+      "source": "DIRECT_DIAL",
+      "organizationId": "org_dial_x_1798570738315",
+      "userId": "usr_dial_x",
+      "callingNumberId": "cn_1798570738315_902d2",
+      "callingNumber": "+15550001111",
+      "callingNumberSnapshot": "+15550001111",
+      "phoneNumber": "+15559998888",
+      "destinationNumber": "+15559998888",
+      "contactName": "Alice Smith",
+      "companyName": "Acme Corp",
+      "notes": "Good chat",
+      "direction": "OUTBOUND",
+      "activityType": "PHONE_CALL",
+      "status": "COMPLETED",
+      "providerCallId": "prov_call_1798570738377",
+      "providerName": "Mock Telephony Gateway",
+      "createdAt": "2026-12-29T18:58:58.377Z",
+      "auditHistory": [
+        {
+          "timestamp": "2026-12-29T18:58:58.377Z",
+          "action": "INITIATED",
+          "actorId": "usr_dial_x",
+          "details": "Call initiated from SalesPilot device dialer to +15559998888"
+        },
+        {
+          "timestamp": "2026-12-29T18:58:58.414Z",
+          "action": "STATUS_UPDATED",
+          "details": "Call status transitioned to IN_PROGRESS"
+        },
+        {
+          "timestamp": "2026-12-29T18:58:58.476Z",
+          "action": "STATUS_UPDATED",
+          "details": "Call status transitioned to CANCELLED"
+        },
+        {
+          "timestamp": "2026-12-29T18:58:58.517Z",
+          "action": "OUTCOME_UPDATED",
+          "actorId": "usr_dial_x",
+          "details": "Outcome updated to Connected. Notes: Good chat"
+        }
+      ],
+      "updatedAt": "2026-12-29T18:58:58.517Z",
+      "durationSeconds": 42,
+      "endedAt": "2026-12-29T18:58:58.476Z",
+      "outcome": "Connected"
+    },
     {
       "id": "act_direct_edesy_1797965412707",
       "source": "DIRECT_DIAL",
@@ -85439,6 +86630,85 @@
     }
   ],
   "callingNumbers": [
+    {
+      "id": "cn_1798570738575_arpzk",
+      "userId": "usr_edesy_1",
+      "organizationId": "org_edesy_1_1798570738574",
+      "phoneNumber": "+15551234567",
+      "countryCode": "+1",
+      "isVerified": true,
+      "isDefault": true,
+      "createdAt": "2026-12-29T18:58:58.575Z",
+      "updatedAt": "2026-12-29T18:58:58.575Z"
+    },
+    {
+      "id": "cn_1798570738315_902d2",
+      "userId": "usr_dial_x",
+      "organizationId": "org_dial_x_1798570738315",
+      "phoneNumber": "+15550001111",
+      "countryCode": "+1",
+      "isVerified": true,
+      "isDefault": true,
+      "createdAt": "2026-12-29T18:58:58.315Z",
+      "updatedAt": "2026-12-29T18:58:58.315Z"
+    },
+    {
+      "id": "cn_1798570738207_5yxw1",
+      "userId": "usr_ver_b",
+      "organizationId": "org_call_ver_1_1798570737988",
+      "phoneNumber": "+15559990000",
+      "countryCode": "+1",
+      "isVerified": true,
+      "isDefault": true,
+      "createdAt": "2026-12-29T18:58:58.207Z",
+      "updatedAt": "2026-12-29T18:58:58.280Z"
+    },
+    {
+      "id": "cn_1798570738125_que8c",
+      "userId": "usr_ver_b",
+      "organizationId": "org_call_ver_1_1798570737988",
+      "phoneNumber": "+15557778888",
+      "countryCode": "+1",
+      "isVerified": true,
+      "isDefault": false,
+      "createdAt": "2026-12-29T18:58:58.125Z",
+      "updatedAt": "2026-12-29T18:58:58.280Z"
+    },
+    {
+      "id": "cn_1798570738085_nygwz",
+      "userId": "usr_ver_a",
+      "organizationId": "org_call_ver_1_1798570737988",
+      "phoneNumber": "+15555556666",
+      "countryCode": "+1",
+      "isVerified": false,
+      "isDefault": false,
+      "createdAt": "2026-12-29T18:58:58.085Z",
+      "updatedAt": "2026-12-29T18:58:58.085Z",
+      "verificationStatus": "REVOKED"
+    },
+    {
+      "id": "cn_1798570738028_n1z60",
+      "userId": "usr_ver_a",
+      "organizationId": "org_call_ver_1_1798570737988",
+      "phoneNumber": "+15553334444",
+      "countryCode": "+1",
+      "isVerified": false,
+      "isDefault": false,
+      "createdAt": "2026-12-29T18:58:58.028Z",
+      "updatedAt": "2026-12-29T18:58:58.028Z",
+      "verificationStatus": "PENDING_VERIFICATION"
+    },
+    {
+      "id": "cn_1798570737989_glaky",
+      "userId": "usr_ver_a",
+      "organizationId": "org_call_ver_1_1798570737988",
+      "phoneNumber": "+15551112222",
+      "countryCode": "+1",
+      "isVerified": true,
+      "isDefault": true,
+      "createdAt": "2026-12-29T18:58:57.989Z",
+      "updatedAt": "2026-12-29T18:58:57.989Z"
+    },
     {
       "id": "cn_1797965412670_li8bw",
       "userId": "usr_edesy_1",
@@ -91446,6 +92716,18 @@
       "priority": "HIGH",
       "createdAt": "2026-12-22T18:50:17.124Z",
       "updatedAt": "2026-12-22T18:50:17.124Z"
+    },
+    {
+      "id": "fup_client_a_1798570744607",
+      "organizationId": "org_client_a_1798570744607",
+      "userId": "usr_client_a_1798570744607",
+      "leadId": "ld_client_a_1798570744607",
+      "title": "Send Revised Architecture Deck",
+      "dueAt": "2026-12-30T18:59:05.048Z",
+      "status": "PENDING",
+      "priority": "HIGH",
+      "createdAt": "2026-12-29T18:59:05.048Z",
+      "updatedAt": "2026-12-29T18:59:05.048Z"
     }
   ],
   "salesPilotNotifications": [
@@ -121696,9 +122978,321 @@
         "plan": "GROWTH"
       },
       "idempotencyKey": "sub_reminder_sub_7d_1797965417580_1d"
+    },
+    {
+      "id": "ntf_21c7cbb440b14828af20ba7e33b88b1e",
+      "organizationId": "org_reminder_1798570745690",
+      "userId": "usr_reminder_1798570745690",
+      "type": "SUBSCRIPTION_RENEWAL_REMINDER",
+      "title": "Subscription Renewal Reminder",
+      "message": "Your SalesPilot subscription expires soon. Please renew to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_7d_1798570745690",
+      "priority": "MEDIUM",
+      "isRead": false,
+      "createdAt": "2026-12-29T18:59:07.585Z",
+      "readAt": null,
+      "metadata": {
+        "daysRemaining": 7,
+        "expiresAt": "2027-01-04T18:59:07.531Z",
+        "plan": "GROWTH"
+      },
+      "idempotencyKey": "sub_reminder_sub_7d_1798570745690_7d"
+    },
+    {
+      "id": "ntf_6d5ae9bc6f9c488da2819215fa5896ef",
+      "organizationId": "org_reminder_1798570745690",
+      "userId": "usr_reminder_1798570745690",
+      "type": "SUBSCRIPTION_RENEWAL_REMINDER",
+      "title": "Subscription Renewal Reminder",
+      "message": "Your SalesPilot subscription expires soon. Please renew to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_7d_1798570745690",
+      "priority": "HIGH",
+      "isRead": false,
+      "createdAt": "2026-12-29T18:59:07.683Z",
+      "readAt": null,
+      "metadata": {
+        "daysRemaining": 3,
+        "expiresAt": "2026-12-30T14:59:07.631Z",
+        "plan": "GROWTH"
+      },
+      "idempotencyKey": "sub_reminder_sub_7d_1798570745690_3d"
+    },
+    {
+      "id": "ntf_7e60a990bdff44a0a6709f5c231915d7",
+      "organizationId": "org_reminder_1798570745690",
+      "userId": "usr_reminder_1798570745690",
+      "type": "SUBSCRIPTION_RENEWAL_REMINDER",
+      "title": "Subscription Renewal Reminder",
+      "message": "Your SalesPilot subscription expires soon. Please renew to continue using SalesPilot.",
+      "entityType": "SUBSCRIPTION",
+      "entityId": "sub_7d_1798570745690",
+      "priority": "URGENT",
+      "isRead": false,
+      "createdAt": "2026-12-29T18:59:07.723Z",
+      "readAt": null,
+      "metadata": {
+        "daysRemaining": 1,
+        "expiresAt": "2026-12-30T14:59:07.631Z",
+        "plan": "GROWTH"
+      },
+      "idempotencyKey": "sub_reminder_sub_7d_1798570745690_1d"
     }
   ],
   "payments": [
+    {
+      "id": "pay_1798570747762_e1n6nz",
+      "organization_id": "org_flow_1798570745690",
+      "user_id": "usr_flow_1798570745690",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "amount": 7079,
+      "currency": "INR",
+      "upi_id": "sohamkharat85@oksbi",
+      "utr": "UTR_FLOW_1798570745690",
+      "payment_status": "VERIFIED",
+      "payment_datetime": "2026-12-29T18:59:07.762Z",
+      "submitted_at": "2026-12-29T18:59:07.762Z",
+      "verified_at": "2026-12-29T18:59:07.841Z",
+      "verified_by": "usr_admin",
+      "subscription_id": "sub_org_flow_1798570745690_1798570747804",
+      "rejection_reason": null,
+      "notes": null,
+      "customer_name": "",
+      "customer_email": ""
+    },
+    {
+      "id": "pay_1798570747273_qmwift",
+      "organization_id": "org_tenant_a_1798570745690",
+      "user_id": "usr_tenant_a_1798570745690",
+      "plan": "STARTER",
+      "billing_cycle": "monthly",
+      "amount": 2949,
+      "currency": "INR",
+      "upi_id": "sohamkharat85@oksbi",
+      "utr": "UTR_TENANT_A_1798570745690",
+      "payment_status": "VERIFIED",
+      "payment_datetime": "2026-12-29T18:59:07.273Z",
+      "submitted_at": "2026-12-29T18:59:07.273Z",
+      "verified_at": "2026-12-29T18:59:07.402Z",
+      "verified_by": "usr_admin",
+      "subscription_id": "sub_org_tenant_a_1798570745690",
+      "rejection_reason": null,
+      "notes": null,
+      "customer_name": "",
+      "customer_email": ""
+    },
+    {
+      "id": "pay_1798570746618_yg45zk",
+      "organization_id": "org_renewal_calc_1798570745690",
+      "user_id": "usr_renewal_calc_1798570745690",
+      "plan": "STARTER",
+      "billing_cycle": "monthly",
+      "amount": 2949,
+      "currency": "INR",
+      "upi_id": "sohamkharat85@oksbi",
+      "utr": "UTR_RENEW_ACTIVE_1798570745690",
+      "payment_status": "VERIFIED",
+      "payment_datetime": "2026-12-29T18:59:06.618Z",
+      "submitted_at": "2026-12-29T18:59:06.618Z",
+      "verified_at": "2026-12-29T18:59:06.720Z",
+      "verified_by": "usr_admin",
+      "subscription_id": "sub_org_renewal_calc_1798570745690",
+      "rejection_reason": null,
+      "notes": null,
+      "customer_name": "",
+      "customer_email": ""
+    },
+    {
+      "id": "pay_1798570746295_5diylr",
+      "organization_id": "org_verify_unlock_1798570745690",
+      "user_id": "usr_verify_unlock_1798570745690",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "amount": 7079,
+      "currency": "INR",
+      "upi_id": "sohamkharat85@oksbi",
+      "utr": "UTR_UNLOCK_1798570745690",
+      "payment_status": "VERIFIED",
+      "payment_datetime": "2026-12-29T18:59:06.295Z",
+      "submitted_at": "2026-12-29T18:59:06.295Z",
+      "verified_at": "2026-12-29T18:59:06.391Z",
+      "verified_by": "usr_admin",
+      "subscription_id": "sub_org_verify_unlock_1798570745690_1798570746340",
+      "rejection_reason": null,
+      "notes": null,
+      "customer_name": "",
+      "customer_email": ""
+    },
+    {
+      "id": "pay_1798570746071_0l7x1t",
+      "organization_id": "org_utr_lock_1798570745690",
+      "user_id": "usr_utr_lock_1798570745690",
+      "plan": "STARTER",
+      "billing_cycle": "monthly",
+      "amount": 2949,
+      "currency": "INR",
+      "upi_id": "sohamkharat85@oksbi",
+      "utr": "UTR_LOCK_1798570745690",
+      "payment_status": "PENDING_VERIFICATION",
+      "payment_datetime": "2026-12-29T18:59:06.071Z",
+      "submitted_at": "2026-12-29T18:59:06.071Z",
+      "verified_at": null,
+      "verified_by": null,
+      "subscription_id": null,
+      "rejection_reason": null,
+      "notes": null,
+      "customer_name": "",
+      "customer_email": ""
+    },
+    {
+      "id": "pay_1798570742270_b7mizq",
+      "organization_id": "org_billing_smoke_1798570742270",
+      "user_id": "usr_billing_smoke_1798570742270",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "amount": 7079,
+      "currency": "INR",
+      "upi_id": "sohamkharat85@oksbi",
+      "utr": "UTR_SMOKE_1798570742270_1234",
+      "payment_status": "VERIFIED",
+      "payment_datetime": "2026-12-29T18:59:02.270Z",
+      "submitted_at": "2026-12-29T18:59:02.270Z",
+      "verified_at": "2026-12-29T18:59:02.342Z",
+      "verified_by": "usr_admin_master",
+      "subscription_id": "sub_org_billing_smoke_1798570742270_1798570742307",
+      "rejection_reason": null,
+      "notes": "Production smoke test payment",
+      "customer_name": "",
+      "customer_email": ""
+    },
+    {
+      "id": "pay_1798570741031_z6bw7h",
+      "organization_id": "org_expired_trial_1798570740921",
+      "user_id": "usr_expired_trial_1798570740921",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "amount": 7079,
+      "currency": "INR",
+      "upi_id": "sohamkharat85@oksbi",
+      "utr": "UTR_PROD_TEST_1798570741031",
+      "payment_status": "VERIFIED",
+      "payment_datetime": "2026-12-29T18:59:01.031Z",
+      "submitted_at": "2026-12-29T18:59:01.031Z",
+      "verified_at": "2026-12-29T18:59:01.175Z",
+      "verified_by": "usr_admin",
+      "subscription_id": "sub_org_expired_trial_1798570740921_1798570741110",
+      "rejection_reason": null,
+      "notes": "Testing checkout initiation for expired trial account",
+      "customer_name": "",
+      "customer_email": ""
+    },
+    {
+      "id": "pay_1798570740511_kfu1n5",
+      "organization_id": "org_admin_test_1798570740398",
+      "user_id": "usr_cust_1798570740398",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "amount": 7079,
+      "currency": "INR",
+      "upi_id": "sohamkharat85@oksbi",
+      "utr": "UTR_ADMIN_TEST_1798570740511",
+      "payment_status": "VERIFIED",
+      "payment_datetime": "2026-12-29T18:59:00.511Z",
+      "submitted_at": "2026-12-29T18:59:00.511Z",
+      "verified_at": "2026-12-29T18:59:00.620Z",
+      "verified_by": "usr_verified_founder",
+      "subscription_id": "sub_org_admin_test_1798570740398_1798570740582",
+      "rejection_reason": null,
+      "notes": null,
+      "customer_name": "",
+      "customer_email": ""
+    },
+    {
+      "id": "pay_1798570739982_udtz6q",
+      "organization_id": "org_billing_test_1798570739873",
+      "user_id": "usr_billing_test_1798570739873",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "amount": 7079,
+      "currency": "INR",
+      "upi_id": "sohamkharat85@oksbi",
+      "utr": "UTR_GROWTH_1798570739982",
+      "payment_status": "VERIFIED",
+      "payment_datetime": "2026-12-29T18:58:59.982Z",
+      "submitted_at": "2026-12-29T18:58:59.982Z",
+      "verified_at": "2026-12-29T18:59:00.099Z",
+      "verified_by": "usr_admin",
+      "subscription_id": "sub_org_billing_test_1798570739873_1798570740019",
+      "rejection_reason": null,
+      "notes": "Customer growth tier subscription",
+      "customer_name": "",
+      "customer_email": ""
+    },
+    {
+      "id": "pay_1798570739491_e1bewm",
+      "organization_id": "org_tenant_a_1798570739491",
+      "user_id": "usr_org_a_admin",
+      "plan": "BUSINESS",
+      "billing_cycle": "annual",
+      "amount": 141588,
+      "currency": "INR",
+      "upi_id": "sohamkharat85@oksbi",
+      "utr": "UTR_ORGA_1798570739491",
+      "payment_status": "VERIFIED",
+      "payment_datetime": "2026-12-29T18:58:59.491Z",
+      "submitted_at": "2026-12-29T18:58:59.491Z",
+      "verified_at": "2026-12-29T18:58:59.670Z",
+      "verified_by": "usr_admin_verifier_01",
+      "subscription_id": "sub_org_tenant_a_1798570739491_1798570739582",
+      "rejection_reason": null,
+      "notes": null,
+      "customer_name": "",
+      "customer_email": ""
+    },
+    {
+      "id": "pay_1798570739219_7asci0",
+      "organization_id": "org_test_reject_1798570739219",
+      "user_id": "usr_test_reject_1798570739219",
+      "plan": "BUSINESS",
+      "billing_cycle": "monthly",
+      "amount": 14159,
+      "currency": "INR",
+      "upi_id": "sohamkharat85@oksbi",
+      "utr": "UTR_REJECT_1798570739219",
+      "payment_status": "REJECTED",
+      "payment_datetime": "2026-12-29T18:58:59.219Z",
+      "submitted_at": "2026-12-29T18:58:59.219Z",
+      "verified_at": null,
+      "verified_by": "usr_admin_verifier_01",
+      "subscription_id": null,
+      "rejection_reason": "UTR not found on bank statement",
+      "notes": null,
+      "customer_name": "",
+      "customer_email": ""
+    },
+    {
+      "id": "pay_1798570738894_unploy",
+      "organization_id": "org_test_billing_1798570738894",
+      "user_id": "usr_test_billing_1798570738894",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "amount": 7079,
+      "currency": "INR",
+      "upi_id": "sohamkharat85@oksbi",
+      "utr": "UTR_1798570738894_998811",
+      "payment_status": "VERIFIED",
+      "payment_datetime": "2026-12-29T18:58:58.894Z",
+      "submitted_at": "2026-12-29T18:58:58.894Z",
+      "verified_at": "2026-12-29T18:58:59.033Z",
+      "verified_by": "usr_admin_verifier_01",
+      "subscription_id": "sub_org_test_billing_1798570738894_1798570738931",
+      "rejection_reason": null,
+      "notes": "Test UPI deposit",
+      "customer_name": "",
+      "customer_email": ""
+    },
     {
       "id": "pay_1797965418999_ph91a5",
       "organization_id": "org_flow_1797965417580",
@@ -157021,9 +158615,472 @@
       "current_period_end": "2027-01-21T18:50:19.074Z",
       "created_at": "2026-12-22T18:50:19.039Z",
       "updated_at": "2026-12-22T18:50:19.074Z"
+    },
+    {
+      "id": "sub_org_test_billing_1798570738894_1798570738931",
+      "organization_id": "org_test_billing_1798570738894",
+      "user_id": "usr_test_billing_1798570738894",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "status": "ACTIVE",
+      "current_period_start": "2026-12-29T18:58:58.931Z",
+      "current_period_end": "2027-01-28T18:58:59.033Z",
+      "created_at": "2026-12-29T18:58:58.931Z",
+      "updated_at": "2026-12-29T18:58:59.033Z"
+    },
+    {
+      "id": "sub_org_test_reject_1798570739219_1798570739304",
+      "organization_id": "org_test_reject_1798570739219",
+      "user_id": "usr_test_reject_1798570739219",
+      "plan": "BUSINESS",
+      "billing_cycle": "monthly",
+      "status": "CANCELLED",
+      "current_period_start": "2026-12-29T18:58:59.304Z",
+      "current_period_end": "2026-12-29T18:58:59.304Z",
+      "created_at": "2026-12-29T18:58:59.304Z",
+      "updated_at": "2026-12-29T18:58:59.304Z"
+    },
+    {
+      "id": "sub_org_tenant_a_1798570739491_1798570739582",
+      "organization_id": "org_tenant_a_1798570739491",
+      "user_id": "usr_org_a_admin",
+      "plan": "BUSINESS",
+      "billing_cycle": "annual",
+      "status": "ACTIVE",
+      "current_period_start": "2026-12-29T18:58:59.582Z",
+      "current_period_end": "2027-12-29T18:58:59.670Z",
+      "created_at": "2026-12-29T18:58:59.582Z",
+      "updated_at": "2026-12-29T18:58:59.670Z"
+    },
+    {
+      "id": "sub_org_billing_test_1798570739873_1798570740019",
+      "organization_id": "org_billing_test_1798570739873",
+      "user_id": "usr_billing_test_1798570739873",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "status": "ACTIVE",
+      "current_period_start": "2026-12-29T18:59:00.019Z",
+      "current_period_end": "2027-01-28T18:59:00.099Z",
+      "created_at": "2026-12-29T18:59:00.019Z",
+      "updated_at": "2026-12-29T18:59:00.099Z"
+    },
+    {
+      "id": "sub_org_admin_test_1798570740398_1798570740582",
+      "organization_id": "org_admin_test_1798570740398",
+      "user_id": "usr_cust_1798570740398",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "status": "ACTIVE",
+      "current_period_start": "2026-12-29T18:59:00.582Z",
+      "current_period_end": "2027-01-28T18:59:00.620Z",
+      "created_at": "2026-12-29T18:59:00.582Z",
+      "updated_at": "2026-12-29T18:59:00.620Z"
+    },
+    {
+      "id": "sub_org_expired_trial_1798570740921_1798570741110",
+      "organization_id": "org_expired_trial_1798570740921",
+      "user_id": "usr_expired_trial_1798570740921",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "status": "ACTIVE",
+      "current_period_start": "2026-12-29T18:59:01.110Z",
+      "current_period_end": "2027-01-28T18:59:01.175Z",
+      "created_at": "2026-12-29T18:59:01.110Z",
+      "updated_at": "2026-12-29T18:59:01.175Z"
+    },
+    {
+      "id": "sub_a_1798570741470",
+      "organization_id": "org_test_alpha_1798570741470",
+      "user_id": "usr_alpha_1798570741470",
+      "plan": "STARTER",
+      "status": "ACTIVE"
+    },
+    {
+      "id": "sub_org_billing_smoke_1798570742270_1798570742307",
+      "organization_id": "org_billing_smoke_1798570742270",
+      "user_id": "usr_billing_smoke_1798570742270",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "status": "ACTIVE",
+      "current_period_start": "2026-12-29T18:59:02.307Z",
+      "current_period_end": "2027-01-28T18:59:02.342Z",
+      "created_at": "2026-12-29T18:59:02.307Z",
+      "updated_at": "2026-12-29T18:59:02.342Z"
+    },
+    {
+      "id": "sub_org_active_1798570745690",
+      "organization_id": "org_active_1798570745690",
+      "user_id": "usr_active_1798570745690",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "status": "ACTIVE",
+      "current_period_start": "2026-12-29T18:59:05.690Z",
+      "current_period_end": "2027-01-13T18:59:05.690Z",
+      "created_at": "2026-12-29T18:59:05.690Z",
+      "updated_at": "2026-12-29T18:59:05.690Z"
+    },
+    {
+      "id": "sub_org_expired_1798570745690",
+      "organization_id": "org_expired_1798570745690",
+      "user_id": "usr_expired_1798570745690",
+      "plan": "STARTER",
+      "billing_cycle": "monthly",
+      "status": "EXPIRED",
+      "current_period_start": "2026-11-29T18:59:05.726Z",
+      "current_period_end": "2026-12-29T16:59:05.726Z",
+      "created_at": "2026-12-29T18:59:05.726Z",
+      "updated_at": "2026-12-29T18:59:05.726Z"
+    },
+    {
+      "id": "sub_org_expired_login_1798570745690",
+      "organization_id": "org_expired_login_1798570745690",
+      "user_id": "usr_expired_login_1798570745690",
+      "plan": "BUSINESS",
+      "billing_cycle": "annual",
+      "status": "EXPIRED",
+      "current_period_start": "2025-12-29T18:59:05.822Z",
+      "current_period_end": "2026-12-28T18:59:05.822Z",
+      "created_at": "2026-12-29T18:59:05.822Z",
+      "updated_at": "2026-12-29T18:59:05.822Z"
+    },
+    {
+      "id": "sub_org_api_lock_1798570745690",
+      "organization_id": "org_api_lock_1798570745690",
+      "user_id": "usr_api_lock_1798570745690",
+      "plan": "STARTER",
+      "billing_cycle": "monthly",
+      "status": "EXPIRED",
+      "current_period_start": "2026-11-24T18:59:05.898Z",
+      "current_period_end": "2026-12-24T18:59:05.898Z",
+      "created_at": "2026-12-29T18:59:05.898Z",
+      "updated_at": "2026-12-29T18:59:05.898Z"
+    },
+    {
+      "id": "sub_org_utr_lock_1798570745690",
+      "organization_id": "org_utr_lock_1798570745690",
+      "user_id": "usr_utr_lock_1798570745690",
+      "plan": "STARTER",
+      "billing_cycle": "monthly",
+      "status": "PENDING_VERIFICATION",
+      "current_period_start": "2026-11-24T18:59:05.975Z",
+      "current_period_end": "2026-12-24T18:59:05.975Z",
+      "created_at": "2026-12-29T18:59:05.975Z",
+      "updated_at": "2026-12-29T18:59:06.111Z"
+    },
+    {
+      "id": "sub_org_pending_lock_1798570745690",
+      "organization_id": "org_pending_lock_1798570745690",
+      "user_id": "usr_pending_lock_1798570745690",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "status": "PENDING_VERIFICATION",
+      "current_period_start": "2026-12-29T18:59:06.203Z",
+      "current_period_end": "2026-12-29T18:59:06.203Z",
+      "created_at": "2026-12-29T18:59:06.203Z",
+      "updated_at": "2026-12-29T18:59:06.203Z"
+    },
+    {
+      "id": "sub_org_verify_unlock_1798570745690_1798570746340",
+      "organization_id": "org_verify_unlock_1798570745690",
+      "user_id": "usr_verify_unlock_1798570745690",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "status": "ACTIVE",
+      "current_period_start": "2026-12-29T18:59:06.340Z",
+      "current_period_end": "2027-01-28T18:59:06.391Z",
+      "created_at": "2026-12-29T18:59:06.340Z",
+      "updated_at": "2026-12-29T18:59:06.391Z"
+    },
+    {
+      "id": "sub_org_renewal_calc_1798570745690",
+      "organization_id": "org_renewal_calc_1798570745690",
+      "user_id": "usr_renewal_calc_1798570745690",
+      "plan": "STARTER",
+      "billing_cycle": "monthly",
+      "status": "ACTIVE",
+      "current_period_start": "2026-12-09T18:59:06.580Z",
+      "current_period_end": "2027-02-07T18:59:06.580Z",
+      "created_at": "2026-12-29T18:59:06.580Z",
+      "updated_at": "2026-12-29T18:59:06.720Z"
+    },
+    {
+      "id": "sub_org_ls_tamper_1798570745690",
+      "organization_id": "org_ls_tamper_1798570745690",
+      "user_id": "usr_ls_tamper_1798570745690",
+      "plan": "STARTER",
+      "billing_cycle": "monthly",
+      "status": "EXPIRED",
+      "current_period_start": "2026-11-19T18:59:06.855Z",
+      "current_period_end": "2026-12-19T18:59:06.855Z",
+      "created_at": "2026-12-29T18:59:06.855Z",
+      "updated_at": "2026-12-29T18:59:06.855Z"
+    },
+    {
+      "id": "sub_org_customer_expired_1798570745690",
+      "organization_id": "org_customer_expired_1798570745690",
+      "user_id": "usr_cust_1798570745690",
+      "plan": "STARTER",
+      "billing_cycle": "monthly",
+      "status": "EXPIRED",
+      "current_period_start": "2026-11-19T18:59:06.897Z",
+      "current_period_end": "2026-12-19T18:59:06.897Z",
+      "created_at": "2026-12-29T18:59:06.897Z",
+      "updated_at": "2026-12-29T18:59:06.897Z"
+    },
+    {
+      "id": "sub_org_foreign_active_1798570745690",
+      "organization_id": "org_foreign_active_1798570745690",
+      "user_id": "usr_foreign_1798570745690",
+      "plan": "ENTERPRISE",
+      "billing_cycle": "annual",
+      "status": "ACTIVE",
+      "current_period_start": "2026-12-29T18:59:06.969Z",
+      "current_period_end": "2027-10-25T18:59:06.969Z",
+      "created_at": "2026-12-29T18:59:06.969Z",
+      "updated_at": "2026-12-29T18:59:06.969Z"
+    },
+    {
+      "id": "sub_org_user_tamper_1798570745690",
+      "organization_id": "org_user_tamper_1798570745690",
+      "user_id": "usr_victim_1798570745690",
+      "plan": "STARTER",
+      "billing_cycle": "monthly",
+      "status": "EXPIRED",
+      "current_period_start": "2026-11-24T18:59:07.014Z",
+      "current_period_end": "2026-12-24T18:59:07.014Z",
+      "created_at": "2026-12-29T18:59:07.014Z",
+      "updated_at": "2026-12-29T18:59:07.014Z"
+    },
+    {
+      "id": "sub_org_tenant_a_1798570745690",
+      "organization_id": "org_tenant_a_1798570745690",
+      "user_id": "usr_tenant_a_1798570745690",
+      "plan": "STARTER",
+      "billing_cycle": "monthly",
+      "status": "ACTIVE",
+      "current_period_start": "2026-12-29T18:59:07.099Z",
+      "current_period_end": "2027-01-28T18:59:07.402Z",
+      "created_at": "2026-12-29T18:59:07.099Z",
+      "updated_at": "2026-12-29T18:59:07.402Z"
+    },
+    {
+      "id": "sub_org_tenant_b_1798570745690",
+      "organization_id": "org_tenant_b_1798570745690",
+      "user_id": "usr_tenant_b_1798570745690",
+      "plan": "STARTER",
+      "billing_cycle": "monthly",
+      "status": "EXPIRED",
+      "current_period_start": "2026-12-29T18:59:07.179Z",
+      "current_period_end": "2026-12-29T18:58:57.179Z",
+      "created_at": "2026-12-29T18:59:07.179Z",
+      "updated_at": "2026-12-29T18:59:07.179Z"
+    },
+    {
+      "id": "sub_7d_1798570745690",
+      "organization_id": "org_reminder_1798570745690",
+      "user_id": "usr_reminder_1798570745690",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "status": "ACTIVE",
+      "current_period_start": "2026-12-29T18:59:07.531Z",
+      "current_period_end": "2026-12-30T14:59:07.631Z",
+      "created_at": "2026-12-29T18:59:07.531Z",
+      "updated_at": "2026-12-29T18:59:07.531Z"
+    },
+    {
+      "id": "sub_org_flow_1798570745690_1798570747804",
+      "organization_id": "org_flow_1798570745690",
+      "user_id": "usr_flow_1798570745690",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "status": "ACTIVE",
+      "current_period_start": "2026-12-29T18:59:07.804Z",
+      "current_period_end": "2027-01-28T18:59:07.841Z",
+      "created_at": "2026-12-29T18:59:07.804Z",
+      "updated_at": "2026-12-29T18:59:07.841Z"
     }
   ],
   "invoices": [
+    {
+      "id": "inv_1798570747841_8jgnf",
+      "invoice_number": "SP-2026-INV-3893",
+      "organization_id": "org_flow_1798570745690",
+      "user_id": "usr_flow_1798570745690",
+      "payment_id": "pay_1798570747762_e1n6nz",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "base_amount": 5999,
+      "gst_amount": 1080,
+      "total_amount": 7079,
+      "currency": "INR",
+      "status": "PAID",
+      "issued_at": "2026-12-29T18:59:07.804Z",
+      "paid_at": "2026-12-29T18:59:07.804Z",
+      "payment_method": "UPI",
+      "utr": "UTR_FLOW_1798570745690"
+    },
+    {
+      "id": "inv_1798570747402_tfk17",
+      "invoice_number": "SP-2026-INV-4940",
+      "organization_id": "org_tenant_a_1798570745690",
+      "user_id": "usr_tenant_a_1798570745690",
+      "payment_id": "pay_1798570747273_qmwift",
+      "plan": "STARTER",
+      "billing_cycle": "monthly",
+      "base_amount": 2499,
+      "gst_amount": 450,
+      "total_amount": 2949,
+      "currency": "INR",
+      "status": "PAID",
+      "issued_at": "2026-12-29T18:59:07.099Z",
+      "paid_at": "2026-12-29T18:59:07.099Z",
+      "payment_method": "UPI",
+      "utr": "UTR_TENANT_A_1798570745690"
+    },
+    {
+      "id": "inv_1798570746720_40af8",
+      "invoice_number": "SP-2026-INV-3629",
+      "organization_id": "org_renewal_calc_1798570745690",
+      "user_id": "usr_renewal_calc_1798570745690",
+      "payment_id": "pay_1798570746618_yg45zk",
+      "plan": "STARTER",
+      "billing_cycle": "monthly",
+      "base_amount": 2499,
+      "gst_amount": 450,
+      "total_amount": 2949,
+      "currency": "INR",
+      "status": "PAID",
+      "issued_at": "2026-12-09T18:59:06.580Z",
+      "paid_at": "2026-12-09T18:59:06.580Z",
+      "payment_method": "UPI",
+      "utr": "UTR_RENEW_ACTIVE_1798570745690"
+    },
+    {
+      "id": "inv_1798570746391_g65mo",
+      "invoice_number": "SP-2026-INV-9114",
+      "organization_id": "org_verify_unlock_1798570745690",
+      "user_id": "usr_verify_unlock_1798570745690",
+      "payment_id": "pay_1798570746295_5diylr",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "base_amount": 5999,
+      "gst_amount": 1080,
+      "total_amount": 7079,
+      "currency": "INR",
+      "status": "PAID",
+      "issued_at": "2026-12-29T18:59:06.340Z",
+      "paid_at": "2026-12-29T18:59:06.340Z",
+      "payment_method": "UPI",
+      "utr": "UTR_UNLOCK_1798570745690"
+    },
+    {
+      "id": "inv_1798570742342_q25vm",
+      "invoice_number": "SP-2026-INV-6204",
+      "organization_id": "org_billing_smoke_1798570742270",
+      "user_id": "usr_billing_smoke_1798570742270",
+      "payment_id": "pay_1798570742270_b7mizq",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "base_amount": 5999,
+      "gst_amount": 1080,
+      "total_amount": 7079,
+      "currency": "INR",
+      "status": "PAID",
+      "issued_at": "2026-12-29T18:59:02.307Z",
+      "paid_at": "2026-12-29T18:59:02.307Z",
+      "payment_method": "UPI",
+      "utr": "UTR_SMOKE_1798570742270_1234"
+    },
+    {
+      "id": "inv_1798570741175_gkg0d",
+      "invoice_number": "SP-2026-INV-2979",
+      "organization_id": "org_expired_trial_1798570740921",
+      "user_id": "usr_expired_trial_1798570740921",
+      "payment_id": "pay_1798570741031_z6bw7h",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "base_amount": 5999,
+      "gst_amount": 1080,
+      "total_amount": 7079,
+      "currency": "INR",
+      "status": "PAID",
+      "issued_at": "2026-12-29T18:59:01.110Z",
+      "paid_at": "2026-12-29T18:59:01.110Z",
+      "payment_method": "UPI",
+      "utr": "UTR_PROD_TEST_1798570741031"
+    },
+    {
+      "id": "inv_1798570740620_3f736",
+      "invoice_number": "SP-2026-INV-1030",
+      "organization_id": "org_admin_test_1798570740398",
+      "user_id": "usr_cust_1798570740398",
+      "payment_id": "pay_1798570740511_kfu1n5",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "base_amount": 5999,
+      "gst_amount": 1080,
+      "total_amount": 7079,
+      "currency": "INR",
+      "status": "PAID",
+      "issued_at": "2026-12-29T18:59:00.582Z",
+      "paid_at": "2026-12-29T18:59:00.582Z",
+      "payment_method": "UPI",
+      "utr": "UTR_ADMIN_TEST_1798570740511"
+    },
+    {
+      "id": "inv_1798570740099_wmjko",
+      "invoice_number": "SP-2026-INV-3070",
+      "organization_id": "org_billing_test_1798570739873",
+      "user_id": "usr_billing_test_1798570739873",
+      "payment_id": "pay_1798570739982_udtz6q",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "base_amount": 5999,
+      "gst_amount": 1080,
+      "total_amount": 7079,
+      "currency": "INR",
+      "status": "PAID",
+      "issued_at": "2026-12-29T18:59:00.019Z",
+      "paid_at": "2026-12-29T18:59:00.019Z",
+      "payment_method": "UPI",
+      "utr": "UTR_GROWTH_1798570739982"
+    },
+    {
+      "id": "inv_1798570739670_4041h",
+      "invoice_number": "SP-2026-INV-3416",
+      "organization_id": "org_tenant_a_1798570739491",
+      "user_id": "usr_org_a_admin",
+      "payment_id": "pay_1798570739491_e1bewm",
+      "plan": "BUSINESS",
+      "billing_cycle": "annual",
+      "base_amount": 119990,
+      "gst_amount": 21598,
+      "total_amount": 141588,
+      "currency": "INR",
+      "status": "PAID",
+      "issued_at": "2026-12-29T18:58:59.582Z",
+      "paid_at": "2026-12-29T18:58:59.582Z",
+      "payment_method": "UPI",
+      "utr": "UTR_ORGA_1798570739491"
+    },
+    {
+      "id": "inv_1798570739033_1bir2",
+      "invoice_number": "SP-2026-INV-8700",
+      "organization_id": "org_test_billing_1798570738894",
+      "user_id": "usr_test_billing_1798570738894",
+      "payment_id": "pay_1798570738894_unploy",
+      "plan": "GROWTH",
+      "billing_cycle": "monthly",
+      "base_amount": 5999,
+      "gst_amount": 1080,
+      "total_amount": 7079,
+      "currency": "INR",
+      "status": "PAID",
+      "issued_at": "2026-12-29T18:58:58.931Z",
+      "paid_at": "2026-12-29T18:58:58.931Z",
+      "payment_method": "UPI",
+      "utr": "UTR_1798570738894_998811"
+    },
     {
       "id": "inv_1797965419074_3k565",
       "invoice_number": "SP-2026-INV-5854",
@@ -168936,7 +170993,7 @@
       "toneOfVoice": "Professional, concise and personalized.",
       "additionalInstructions": "Keep emails concise (3-4 sentences), focus on pipeline visibility, avoid aggressive buzzwords.",
       "isConfigured": true,
-      "updatedAt": "2026-12-22T18:50:15.501Z"
+      "updatedAt": "2026-12-29T18:59:02.946Z"
     }
   ],
   "leadGenJobs": [
@@ -170765,6 +172822,67 @@
       },
       "createdAt": "2026-12-22T18:50:21.077Z",
       "updatedAt": "2026-12-22T18:50:21.161Z"
+    },
+    {
+      "jobId": "job_a_1798570748004",
+      "organizationId": "org_async_a_1798570748004",
+      "userId": "usr_async_a_1798570748004",
+      "campaignId": "camp_alpha",
+      "status": "COMPLETED",
+      "progress": 100,
+      "total": 5,
+      "processed": 3,
+      "created": 3,
+      "skipped": 0,
+      "errorMessage": null,
+      "criteria": {
+        "industry": "Fintech",
+        "city": "Mumbai",
+        "country": "India",
+        "maxLeads": 5
+      },
+      "createdAt": "2026-12-29T18:59:08.483Z",
+      "updatedAt": "2026-12-29T18:59:08.709Z"
+    },
+    {
+      "jobId": "job_reg_1798570754575",
+      "organizationId": "org_async_reg_1798570754575",
+      "userId": "usr_async_reg_1798570754575",
+      "status": "QUEUED",
+      "progress": 0,
+      "total": 5,
+      "processed": 0,
+      "created": 0,
+      "skipped": 0,
+      "errorMessage": null,
+      "criteria": {
+        "industry": "SaaS",
+        "city": "Mumbai",
+        "country": "India",
+        "maxLeads": 5
+      },
+      "createdAt": "2026-12-29T18:59:14.789Z",
+      "updatedAt": "2026-12-29T18:59:14.789Z"
+    },
+    {
+      "jobId": "job_lifecycle_1798570754575",
+      "organizationId": "org_async_reg_1798570754575",
+      "userId": "usr_async_reg_1798570754575",
+      "status": "COMPLETED",
+      "progress": 100,
+      "total": 2,
+      "processed": 0,
+      "created": 2,
+      "skipped": 0,
+      "errorMessage": null,
+      "criteria": {
+        "industry": "Healthcare",
+        "city": "Mumbai",
+        "country": "India",
+        "maxLeads": 2
+      },
+      "createdAt": "2026-12-29T18:59:14.892Z",
+      "updatedAt": "2026-12-29T18:59:15.095Z"
     }
   ]
 }

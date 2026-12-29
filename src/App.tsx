@@ -9,7 +9,6 @@ import {
   safeParseJson,
   createDeduplicatedRunner,
   DASHBOARD_FETCH_TIMEOUT_MS,
-  DASHBOARD_BOOT_FALLBACK_MS,
 } from './lib/dashboardBoot';
 import { 
   Sparkles, Layers, Users, Award, Calendar, CreditCard, 
@@ -228,12 +227,10 @@ export default function App() {
   const [deals, setDeals] = useState<Deal[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [integrations, setIntegrations] = useState<IntegrationCredentials>({});
-  const [loading, setLoading] = useState(true);
-  const [initError, setInitError] = useState<string | null>(null);
-  const [initRetrying, setInitRetrying] = useState(false);
-  const [loadingTimedOut, setLoadingTimedOut] = useState(false);
   const bootRunnerRef = useRef(createDeduplicatedRunner());
   const loadRequestIdRef = useRef(0);
+  const silentRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const silentRetriedKeyRef = useRef<string | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(() => localStorage.getItem('theme') !== 'light');
@@ -247,14 +244,17 @@ export default function App() {
   useEffect(() => {
     loadRequestIdRef.current += 1;
     bootRunnerRef.current.reset();
+    if (silentRetryTimerRef.current) {
+      clearTimeout(silentRetryTimerRef.current);
+      silentRetryTimerRef.current = null;
+    }
+    silentRetriedKeyRef.current = null;
     setLeads([]);
     setCampaigns([]);
     setDeals([]);
     setAppointments([]);
     setNotifications([]);
     setActivities([]);
-    setInitError(null);
-    setLoadingTimedOut(false);
   }, [workspaceId, user?.id]);
   
   // Modals for Global Enterprise Launch & Status
@@ -336,16 +336,12 @@ export default function App() {
   }, [isResizingSidebar, isResizingRightPanel]);
 
   const loadDashboardData = useCallback(
-    async (options?: { force?: boolean; isRetry?: boolean }) => {
+    async (options?: { force?: boolean; isSilentRetry?: boolean }) => {
       if (!authReady) {
         return;
       }
 
       const loadKey = `${user?.id || 'anon'}:${workspaceId || 'default'}`;
-      if (options?.isRetry) {
-        setInitRetrying(true);
-        setInitError(null);
-      }
 
       return bootRunnerRef.current.run(
         loadKey,
@@ -385,28 +381,20 @@ export default function App() {
               ? `/api/v1/leads?organizationId=${encodeURIComponent(workspaceId)}`
               : '/api/v1/leads';
 
-            const [leadsOut, campsOut, dealsOut, aptsOut, configOut, notOut, actOut] = await Promise.all([
-              requestJson<{ leads?: Lead[] }>(leadsUrl, 'leads', {}),
-              requestJson<{ campaigns?: Campaign[]; outreachCampaigns?: Campaign[] }>('/api/v1/campaigns', 'campaigns', {}),
-              requestJson<{ deals?: Deal[] }>('/api/v1/deals', 'deals', {}),
-              requestJson<{ appointments?: Appointment[] }>('/api/v1/appointments', 'appointments', {}),
-              requestJson<{ integrations?: IntegrationCredentials }>('/api/v1/integrations', 'integrations', {}),
-              requestJson<{ success?: boolean; notifications?: SalesPilotNotification[] }>('/api/v1/notifications?limit=25', 'notifications', {}),
-              requestJson<{ success?: boolean; activities?: any[] }>('/api/v1/dashboard/activities', 'activities', {}),
-            ]);
+            // Hydrate each slice progressively as soon as its request completes so fast endpoints appear immediately
+            const leadsPromise = requestJson<{ leads?: Lead[] }>(leadsUrl, 'leads', {}).then((leadsOut) => {
+              if (isStale()) return leadsOut;
+              console.log(`[TELEMETRY RELOAD] fetchHttpStatus: ${leadsOut.status}`);
+              if (leadsOut.ok) {
+                const loadedLeads = (Array.isArray(leadsOut.data?.leads) ? leadsOut.data.leads : []).filter(isLeadEligibleForActiveLeads);
+                console.log(`[TELEMETRY RELOAD] databaseReturnedCount: ${loadedLeads.length}`);
+                setLeads(loadedLeads);
+              }
+              return leadsOut;
+            });
 
-            if (isStale()) return;
-
-            console.log(`[TELEMETRY RELOAD] fetchHttpStatus: ${leadsOut.status}`);
-
-            // Only update each collection when its fetch succeeded so partial failures never overwrite existing CRM data
-            if (leadsOut.ok) {
-              const loadedLeads = (Array.isArray(leadsOut.data?.leads) ? leadsOut.data.leads : []).filter(isLeadEligibleForActiveLeads);
-              console.log(`[TELEMETRY RELOAD] databaseReturnedCount: ${loadedLeads.length}`);
-              setLeads(loadedLeads);
-            }
-
-            if (campsOut.ok) {
+            const campsPromise = requestJson<{ campaigns?: Campaign[]; outreachCampaigns?: Campaign[] }>('/api/v1/campaigns', 'campaigns', {}).then((campsOut) => {
+              if (isStale() || !campsOut.ok) return campsOut;
               const loadedCamps = Array.isArray(campsOut.data?.campaigns)
                 ? campsOut.data.campaigns
                 : Array.isArray(campsOut.data?.outreachCampaigns)
@@ -414,7 +402,6 @@ export default function App() {
                   : [];
               setCampaigns(loadedCamps);
 
-              // Non-blocking fallback for outreach campaigns so it never delays dashboard render
               if (loadedCamps.length === 0) {
                 fetchWithTimeout(authenticatedFetch, '/api/v1/outreach/campaigns', {}, DASHBOARD_FETCH_TIMEOUT_MS)
                   .then(async (ocRes) => {
@@ -431,57 +418,79 @@ export default function App() {
                   })
                   .catch(() => {});
               }
-            }
+              return campsOut;
+            });
 
-            if (dealsOut.ok) {
-              setDeals(Array.isArray(dealsOut.data?.deals) ? dealsOut.data.deals : []);
-            }
+            const dealsPromise = requestJson<{ deals?: Deal[] }>('/api/v1/deals', 'deals', {}).then((dealsOut) => {
+              if (!isStale() && dealsOut.ok) {
+                setDeals(Array.isArray(dealsOut.data?.deals) ? dealsOut.data.deals : []);
+              }
+              return dealsOut;
+            });
 
-            if (aptsOut.ok) {
-              setAppointments(Array.isArray(aptsOut.data?.appointments) ? aptsOut.data.appointments : []);
-            }
+            const aptsPromise = requestJson<{ appointments?: Appointment[] }>('/api/v1/appointments', 'appointments', {}).then((aptsOut) => {
+              if (!isStale() && aptsOut.ok) {
+                setAppointments(Array.isArray(aptsOut.data?.appointments) ? aptsOut.data.appointments : []);
+              }
+              return aptsOut;
+            });
 
-            if (configOut.ok && configOut.data?.integrations) {
-              setIntegrations(configOut.data.integrations);
-            }
+            const configPromise = requestJson<{ integrations?: IntegrationCredentials }>('/api/v1/integrations', 'integrations', {}).then((configOut) => {
+              if (!isStale() && configOut.ok && configOut.data?.integrations) {
+                setIntegrations(configOut.data.integrations);
+              }
+              return configOut;
+            });
 
-            if (notOut.ok && notOut.data?.success && Array.isArray(notOut.data.notifications)) {
-              setNotifications(notOut.data.notifications);
-            }
+            const notPromise = requestJson<{ success?: boolean; notifications?: SalesPilotNotification[] }>('/api/v1/notifications?limit=25', 'notifications', {}).then((notOut) => {
+              if (!isStale() && notOut.ok && notOut.data?.success && Array.isArray(notOut.data.notifications)) {
+                setNotifications(notOut.data.notifications);
+              }
+              return notOut;
+            });
 
-            if (actOut.ok && actOut.data?.success && Array.isArray(actOut.data.activities)) {
-              setActivities(
-                actOut.data.activities.map((a: any, idx: number) => ({
-                  id: a.id ? `${a.id}-${idx}` : `act-${idx}`,
-                  text: a.text,
-                  time: a.time,
-                  icon: a.type === 'LEAD_CREATED' ? 'Users' : a.type === 'MEETING_BOOKED' ? 'Calendar' : 'Activity',
-                  color: a.type === 'MEETING_BOOKED' ? 'text-emerald-500' : 'text-blue-500',
-                }))
-              );
-            }
+            const actPromise = requestJson<{ success?: boolean; activities?: any[] }>('/api/v1/dashboard/activities', 'activities', {}).then((actOut) => {
+              if (!isStale() && actOut.ok && actOut.data?.success && Array.isArray(actOut.data.activities)) {
+                setActivities(
+                  actOut.data.activities.map((a: any, idx: number) => ({
+                    id: a.id ? `${a.id}-${idx}` : `act-${idx}`,
+                    text: a.text,
+                    time: a.time,
+                    icon: a.type === 'LEAD_CREATED' ? 'Users' : a.type === 'MEETING_BOOKED' ? 'Calendar' : 'Activity',
+                    color: a.type === 'MEETING_BOOKED' ? 'text-emerald-500' : 'text-blue-500',
+                  }))
+                );
+              }
+              return actOut;
+            });
+
+            await Promise.all([
+              leadsPromise,
+              campsPromise,
+              dealsPromise,
+              aptsPromise,
+              configPromise,
+              notPromise,
+              actPromise,
+            ]);
+
+            if (isStale()) return;
 
             const coreFailures = failedSections.filter((s) =>
               ['leads', 'campaigns', 'deals', 'appointments'].includes(s)
             );
-            if (coreFailures.length > 0) {
-              setInitError(
-                `Some workspace data could not be loaded (${coreFailures.join(', ')}). Existing records were preserved.`
-              );
-            } else {
-              setInitError(null);
+            if (coreFailures.length > 0 && !options?.isSilentRetry && silentRetriedKeyRef.current !== loadKey) {
+              silentRetriedKeyRef.current = loadKey;
+              if (silentRetryTimerRef.current) {
+                clearTimeout(silentRetryTimerRef.current);
+              }
+              silentRetryTimerRef.current = setTimeout(() => {
+                silentRetryTimerRef.current = null;
+                loadDashboardData({ force: true, isSilentRetry: true });
+              }, 1500);
             }
           } catch (err) {
             console.error('Failed to preload live SalesPilot records:', err);
-            if (!isStale()) {
-              setInitError('Could not load workspace data. Please check your connection and try again.');
-            }
-          } finally {
-            if (!isStale()) {
-              setLoading(false);
-              setInitRetrying(false);
-              setLoadingTimedOut(false);
-            }
           }
         },
         { force: options?.force }
@@ -490,21 +499,13 @@ export default function App() {
     [authReady, workspaceId, user?.id]
   );
 
-  // Load initial data from Express Server with bounded fallback so loading never hangs indefinitely
+  // Load initial data in the background without blocking dashboard shell rendering
   useEffect(() => {
     if (!authReady) {
       return;
     }
 
     loadDashboardData();
-
-    const fallbackTimer = setTimeout(() => {
-      setLoadingTimedOut(true);
-      setLoading(false);
-      setInitError((prev) =>
-        prev || 'Workspace initialization is taking longer than expected. Showing dashboard shell — click Retry to refresh.'
-      );
-    }, DASHBOARD_BOOT_FALLBACK_MS);
 
     // BFCache / pageshow listener to reload database state on browser Back navigation
     const handlePageShow = (event: PageTransitionEvent) => {
@@ -514,23 +515,13 @@ export default function App() {
     };
     window.addEventListener('pageshow', handlePageShow);
     return () => {
-      clearTimeout(fallbackTimer);
+      if (silentRetryTimerRef.current) {
+        clearTimeout(silentRetryTimerRef.current);
+        silentRetryTimerRef.current = null;
+      }
       window.removeEventListener('pageshow', handlePageShow);
     };
   }, [authReady, loadDashboardData]);
-
-  // Safety net if authReady itself remains false for too long with a cached session
-  useEffect(() => {
-    if (!loading) return;
-    const authWaitTimer = setTimeout(() => {
-      setLoadingTimedOut(true);
-      setLoading(false);
-      setInitError((prev) =>
-        prev || 'Connection to authentication or database timed out. Click Retry to load your workspace.'
-      );
-    }, DASHBOARD_BOOT_FALLBACK_MS);
-    return () => clearTimeout(authWaitTimer);
-  }, [loading]);
 
   // Real Lead addition handler
   const handleAddLead = async (leadData: Partial<Lead>) => {
@@ -862,35 +853,6 @@ export default function App() {
     );
   }
 
-  if (loading && leads.length === 0 && campaigns.length === 0 && deals.length === 0 && appointments.length === 0) {
-    return (
-      <div className="h-screen w-screen bg-slate-950 flex flex-col items-center justify-center space-y-4 px-6 text-center">
-        <Loader2 className="w-10 h-10 animate-spin text-blue-500" />
-        <p className="text-xs font-mono text-slate-400">
-          {loadingTimedOut ? 'Workspace is taking longer than expected to respond.' : 'Loading workspace records...'}
-        </p>
-        <div className="flex items-center gap-3 pt-1">
-          <button
-            type="button"
-            onClick={() => {
-              setLoadingTimedOut(false);
-              loadDashboardData({ force: true, isRetry: true });
-            }}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-lg transition cursor-pointer"
-          >
-            {initRetrying ? 'Retrying...' : 'Retry'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setLoading(false)}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold rounded-lg transition cursor-pointer"
-          >
-            Open Dashboard
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   const checkIntegration = (id: 'gmail' | 'calendar' | 'ai' | 'cashfree') => {
     return true; // Always allow access for authenticated workspace users
@@ -1568,35 +1530,6 @@ export default function App() {
         {/* Primary Content View Stage */}
         <main className="flex-1 p-3.5 sm:p-6 md:p-8 overflow-y-auto max-w-7xl w-full min-w-0 overflow-x-hidden">
           <ErrorBoundary>
-          {initError && (
-            <div
-              role="alert"
-              className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0" />
-                <span className="break-words">{initError}</span>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  disabled={initRetrying}
-                  onClick={() => loadDashboardData({ force: true, isRetry: true })}
-                  className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-60 text-white font-semibold transition cursor-pointer"
-                >
-                  {initRetrying ? 'Retrying...' : 'Retry'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInitError(null)}
-                  className="p-1.5 rounded-lg hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 transition cursor-pointer"
-                  aria-label="Dismiss warning"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          )}
           {!isSubscriber && activeTab !== 'billing' ? (
             <ExpiredSubscriptionScreen 
               user={user} 
